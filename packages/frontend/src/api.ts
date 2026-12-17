@@ -42,17 +42,15 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
 }
 
 export interface SearchOptions {
-  hybrid: boolean;
-  mode?: string;
   sourceType?: string;
   limit?: number;
+  signal?: AbortSignal;
 }
 
 export async function search(q: string, opts: SearchOptions): Promise<SearchResponse> {
-  const params = new URLSearchParams({ q, hybrid: String(opts.hybrid), limit: String(opts.limit ?? 10) });
-  if (opts.mode) params.set("mode", opts.mode);
+  const params = new URLSearchParams({ q, limit: String(opts.limit ?? 20) });
   if (opts.sourceType) params.set("sourceType", opts.sourceType);
-  return SearchResponseSchema.parse(await request(`/search?${params}`));
+  return SearchResponseSchema.parse(await request(`/search?${params}`, { signal: opts.signal }));
 }
 
 export async function fetchStats(): Promise<Stats> {
@@ -61,6 +59,11 @@ export async function fetchStats(): Promise<Stats> {
 
 export async function triggerIngest(mode: "seed" | "live"): Promise<void> {
   await request("/ingest", { method: "POST", body: JSON.stringify({ mode }) });
+}
+
+/** PUT /api/library/:documentId (backend milestone 3; until then this fails and the UI says so). */
+export async function saveToLibrary(documentId: string): Promise<void> {
+  await request(`/library/${encodeURIComponent(documentId)}`, { method: "PUT" });
 }
 
 export async function fetchMe(): Promise<AuthMe> {

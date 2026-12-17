@@ -28,7 +28,7 @@ describe("routing and auth", () => {
   it("shows the landing page to signed-out visitors", async () => {
     mockMe(null);
     open("/");
-    expect(await screen.findByRole("link", { name: /get started/i })).toBeTruthy();
+    expect((await screen.findAllByRole("link", { name: /get started/i })).length).toBeGreaterThan(0);
   });
 
   it("redirects a signed-out visitor from a guarded route to login", async () => {
