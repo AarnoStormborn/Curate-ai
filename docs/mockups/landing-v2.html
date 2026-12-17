@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curate AI — keep what matters</title>
+<style>
+/* same tokens as the app mockup */
+:root{--bg:#fbfaf8;--surface:#fff;--border:#e7e4de;--text:#1d1c1a;--muted:#77736b;--accent:#3d5a80;--on-accent:#fff;--mark:#fbeaa5;--wall:#efece6;--serif:"Iowan Old Style","Palatino Linotype",Georgia,serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111214;--surface:#1a1b1f;--border:#2c2e34;--text:#e6e4df;--muted:#97948c;--accent:#93b0d8;--on-accent:#111214;--mark:#5a4d1c;--wall:#17181b}}
+:root[data-theme=dark]{--bg:#111214;--surface:#1a1b1f;--border:#2c2e34;--text:#e6e4df;--muted:#97948c;--accent:#93b0d8;--on-accent:#111214;--mark:#5a4d1c;--wall:#17181b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.15;margin:0}h1{font-size:clamp(38px,6.5vw,72px)}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:1px solid var(--border);border-radius:8px;padding:9px 18px}
+a.cta{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:12px 22px;text-decoration:none;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+mark{background:var(--mark);color:inherit}.muted,small{color:var(--muted)}
+.switch{position:sticky;top:0;z-index:9;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px;background:var(--bg);border-bottom:1px solid var(--border)}
+.switch button{border-radius:30px;font-size:14px;padding:6px 14px}.switch [aria-pressed=true]{background:var(--text);color:var(--bg)}
+.option{display:none}.option.on{display:block}
+.head{text-align:center;padding:8vh 20px 5vh;max-width:760px;margin:auto}.head p{font-size:18px;color:var(--muted)}
+
+.after{max-width:900px;margin:9vh auto 0;padding:0 20px 60px;text-align:center}
+.after ul{list-style:none;padding:28px 0;margin:0 0 36px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;border-block:1px solid var(--border);text-align:left}
+@media (max-width:720px){.after ul{grid-template-columns:1fr 1fr}}
+.pile{position:relative;height:250px;margin-top:-56px;border-bottom:3px solid var(--border)}
+.tab{position:absolute;left:var(--x);top:var(--y);rotate:var(--t);width:190px;height:34px;padding:0 10px;font-size:13px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface);border:1px solid var(--border);border-radius:6px;transition:all .7s cubic-bezier(.3,.8,.3,1)}
+.tidy .tab{left:calc(50% - 160px + var(--i)*46px);top:calc(250px - var(--h));rotate:0deg;width:40px;height:var(--h);writing-mode:vertical-rl;line-height:38px;padding:10px 0;border-radius:3px}
+.tidy .tab:nth-child(-n+3){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tidybar{display:flex;justify-content:center;gap:14px;align-items:center;margin-top:-80px;flex-wrap:wrap}
+nav{display:flex;gap:18px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--border)}nav b{font:500 19px var(--serif);margin-right:auto}nav a{color:var(--muted);text-decoration:none}
+nav button{padding:5px 12px;font-size:14px}.head h1{margin:0}
+.band{max-width:900px;margin:0 auto;padding:7vh 20px 0;text-align:center}.band>h2{font-size:clamp(26px,4vw,34px);margin-bottom:8px}
+.messy{max-width:760px;margin:auto;padding:0 20px}.messy .pile{margin-top:0}.messy .tidybar{margin-top:18px}
+.graphbox{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:24px}
+.graphbox svg{display:block;width:100%;height:auto}
+.edge{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .4s ease,stroke .3s,stroke-width .3s;opacity:.6}
+.edge.on{stroke-dashoffset:0}.edge.hot{stroke:var(--accent);stroke-width:3;opacity:1}
+.node{opacity:0;transition:opacity .25s}.node.on{opacity:1}
+.node circle{fill:var(--surface);stroke:var(--accent);stroke-width:2;transition:fill .3s,r .3s}
+.node.reading circle{fill:var(--mark)}.node.read circle{fill:var(--accent)}
+.node text{fill:var(--muted);font-size:13px;text-anchor:middle}
+.legend{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted);padding-top:10px;border-top:1px solid var(--border)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--accent);margin-right:6px;vertical-align:-1px}
+.legend button{padding:3px 12px;font-size:13px}
+@media (max-width:720px){.tidybar{margin-top:16px}.tab{width:140px;left:calc(var(--x)*.62)}.tidy .tab{left:calc(50% - 160px + var(--i)*46px);width:40px}}
+</style>
+</head>
+<body>
+<nav><b>Curate AI</b><button id="mode" type="button">Light / dark</button><a href="index.html#/login">Sign in</a></nav>
+<main>
+<header class="head"><h1>More papers than anyone can read.<br><mark>Keep what matters.</mark></h1><p>Curate AI turns a pile of tabs into a collection you can think with. Free for students and researchers.</p><a class="cta" href="index.html#/login">Get started</a></header>
+
+<div class="messy"><div class="pile" id="pile" aria-hidden="true"><div class="tab" style="--x:2%;--y:30px;--t:-7deg;--i:0;--h:200px">arxiv.org/abs/1706.03762</div><div class="tab" style="--x:30%;--y:110px;--t:5deg;--i:1;--h:170px">BERT.pdf (3)</div><div class="tab" style="--x:62%;--y:20px;--t:4deg;--i:2;--h:190px">that RAG paper??</div><div class="tab" style="--x:8%;--y:170px;--t:3deg;--i:3;--h:140px">Untitled-1.pdf</div><div class="tab" style="--x:44%;--y:180px;--t:-5deg;--i:4;--h:160px">ColBERT — tab 27</div><div class="tab" style="--x:68%;--y:120px;--t:-3deg;--i:5;--h:185px">lit review FINAL v2</div><div class="tab" style="--x:40%;--y:70px;--t:9deg;--i:6;--h:130px">read later!!</div></div><div class="tidybar"><small id="pilesay">Your research, this morning.</small><button id="tidy" type="button" aria-pressed="false">Tidy it up</button></div></div>
+
+<div class="after"><ul>
+    <li><h3>Find</h3><small>Search, or paste a link or DOI.</small></li>
+    <li><h3>Read</h3><small>Your place is kept, page by page.</small></li>
+    <li><h3>Mark</h3><small>Comment on the exact sentence.</small></li>
+    <li><h3>Connect</h3><small>See how your collection fits together.</small></li>
+  </ul></div>
+<section class="band" id="graphsec">
+  <h2>Watch your collection connect.</h2>
+  <p class="muted">Each paper you add finds its neighbours.</p>
+  <div class="graphbox">
+    <svg id="g" viewBox="0 0 760 330" role="img" aria-label="Animated reading graph: papers appear, link to each other and change colour as they are read"></svg>
+    <div class="legend"><span><i></i>To read</span><span><i style="background:var(--mark)"></i>Reading</span><span><i style="background:var(--accent)"></i>Read</span><span id="gsay" aria-hidden="true"></span><button id="play" type="button">Pause</button></div>
+  </div>
+</section>
+<div class="after"><h2 style="margin-bottom:8px">Start your collection.</h2><p class="muted">Free for students and researchers.</p><a class="cta" href="index.html#/login">Get started</a></div>
+</main>
+<script>
+const $=s=>document.querySelector(s), root=document.documentElement;
+$("#tidy").onclick=e=>{const done=$("#pile").classList.toggle("tidy");e.target.setAttribute("aria-pressed",done);e.target.textContent=done?"Make a mess again":"Tidy it up";$("#pilesay").textContent=done?"Seven papers. Three finished.":"Your research, this morning."};
+
+/* graph: a looping story of papers being added, linked and read */
+const NS="http://www.w3.org/2000/svg", mk=(t,a)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);return n};
+const pts=[["Attention",380,165],["BERT",220,90],["DPR",540,100],["RAG",650,215],["SBERT",160,235],["ColBERT",330,270],["Lost in the Middle",510,265]];
+const E=[[0,1],[0,2],[1,4],[2,3],[4,5],[0,5],[2,6],[0,6],[1,2],[3,6]];
+const edges=E.map(([a,b])=>$("#g").appendChild(mk("line",{class:"edge",pathLength:1,x1:pts[a][1],y1:pts[a][2],x2:pts[b][1],y2:pts[b][2]})));
+const nodes=pts.map(([name,x,y])=>{const g=$("#g").appendChild(mk("g",{class:"node"}));g.append(mk("circle",{cx:x,cy:y,r:12}),mk("text",{x,y:y+36}));g.lastChild.textContent=name;return g});
+/* each step: [node, new state, caption] */
+const script=[[0,"","Added: Attention"],[0,"reading","Reading Attention"],[1,"","Added: BERT"],[0,"read","Finished Attention"],[2,"","Added: DPR"],[1,"reading","Reading BERT"],[4,"","Added: SBERT"],[1,"read","Finished BERT"],[3,"","Added: RAG"],[2,"reading","Reading DPR"],[5,"","Added: ColBERT"],[2,"read","Finished DPR"],[6,"","Added: Lost in the Middle"],[4,"read","Finished SBERT"],[3,"reading","Reading next: RAG"]];
+let step=0, playing=!matchMedia("(prefers-reduced-motion:reduce)").matches, visible=false;
+function apply(){
+  const [i,state,say]=script[step++];
+  nodes[i].setAttribute("class","node on"+(state?" "+state:""));
+  nodes[i].firstChild.setAttribute("r",state==="read"?17:12);
+  E.forEach(([a,b],k)=>{const both=nodes[a].classList.contains("on")&&nodes[b].classList.contains("on");edges[k].setAttribute("class","edge"+(both?" on":"")+(both&&(a===i||b===i)?" hot":""))});
+  $("#gsay").textContent=say;
+}
+function reset(){step=0;nodes.forEach(n=>n.setAttribute("class","node"));edges.forEach(e=>e.setAttribute("class","edge"))}
+let wait=0;
+setInterval(()=>{
+  if(!playing||!visible)return;
+  if(step>=script.length){if(++wait<6)return;wait=0;reset()}
+  apply();
+},420);
+function label(){$("#play").textContent=playing?"Pause":"Play"}
+$("#play").onclick=()=>{playing=!playing;label()};label();
+if(!playing)while(step<script.length)apply();
+new IntersectionObserver(e=>visible=e[0].isIntersecting,{threshold:.3}).observe($("#g"));
+
+$("#mode").onclick=()=>{const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;root.dataset.theme=dark?"light":"dark"};
+</script>
+</body>
+</html>

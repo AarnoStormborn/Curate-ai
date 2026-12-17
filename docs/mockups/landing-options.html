@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curate AI — landing options</title>
+<style>
+:root{--serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 var(--sans);background:var(--bg);color:var(--ink)}
+h1,h2,h3{margin:0;line-height:1.05}button,a.cta{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+.switch{position:sticky;top:0;z-index:20;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.switch button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:30px;padding:8px 16px;font-size:14px}
+.switch [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.option{display:none}.option.on{display:block}
+.cta{display:inline-block;padding:13px 24px;background:var(--hot);color:var(--on-hot);border:0;text-decoration:none;font-weight:600;border-radius:8px;text-shadow:none}
+
+/* theme per direction, light and dark */
+body[data-o=sky]{--bg:#0b0e17;--ink:#eceaf4;--mute:#9a9cb4;--line:#262a3d;--hot:#f2c46d;--on-hot:#1a1405;--card:#131726}
+body[data-o=sky][data-t=light]{--bg:#f4f2ec;--ink:#171a2b;--mute:#5d6078;--line:#dcd8cc;--hot:#9a6208;--on-hot:#fff;--card:#fff}
+body[data-o=loud]{--bg:#fffbeb;--ink:#111;--mute:#454545;--line:#111;--hot:#e8590c;--on-hot:#111;--card:#fff}
+body[data-o=loud][data-t=dark]{--bg:#121212;--ink:#f6f1dd;--mute:#bdb8a6;--line:#f6f1dd;--card:#1d1d1d}
+body[data-o=life]{--bg:#f6f3ee;--ink:#1f1b16;--mute:#6b6258;--line:#ded6c9;--hot:#2f5d50;--on-hot:#fff;--card:#fff}
+body[data-o=life][data-t=dark]{--bg:#141210;--ink:#ece6dc;--mute:#a39a8d;--line:#2e2924;--hot:#8fc3b2;--on-hot:#0e1c17;--card:#1d1a17}
+
+/* A: night sky */
+#sky{position:relative}
+#stars{position:sticky;top:57px;width:100%;height:calc(100vh - 57px);display:block}
+.scene{position:relative;min-height:90vh;display:flex;align-items:center;padding:0 7vw;pointer-events:none}
+.scene>div{max-width:440px;pointer-events:auto;text-shadow:0 0 18px var(--bg),0 0 8px var(--bg)}
+.scene:first-of-type{margin-top:calc(-100vh + 57px)}
+.scene h1{font:500 clamp(40px,7vw,76px)/1.02 var(--serif)}.scene h2{font:500 clamp(30px,4.5vw,46px)/1.1 var(--serif)}
+.scene p{color:var(--mute);font-size:18px}
+
+/* B: loud margins */
+#loud{overflow:hidden}
+.blk{font-family:"Arial Black","Helvetica Neue",var(--sans);font-weight:900;text-transform:uppercase;letter-spacing:-.03em}
+.board{position:relative;min-height:88vh;padding:6vh 5vw;border-bottom:3px solid var(--line)}
+.board h1{font-size:clamp(46px,11vw,150px);line-height:1.02;max-width:11ch}
+.board h1 em{font-style:normal;background:linear-gradient(transparent 8%,var(--hot) 8% 92%,transparent 92%);color:var(--on-hot);padding:0 .08em}
+.board p{max-width:420px;font-size:19px}
+.sticky{position:absolute;width:190px;padding:14px;border:2px solid #111;box-shadow:6px 6px 0 var(--line);font:italic 16px/1.4 var(--serif);color:#111;cursor:grab;touch-action:none;user-select:none}
+.sticky small{display:block;font:11px var(--sans);margin-top:8px}
+.tape{display:flex;overflow:hidden;border-bottom:3px solid var(--line);background:var(--ink);color:var(--bg);white-space:nowrap;padding:12px 0}
+.tape span{animation:run 28s linear infinite;padding-right:40px}@keyframes run{to{transform:translateX(-100%)}}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr)}.grid3>div{padding:40px 28px;border-right:3px solid var(--line);border-bottom:3px solid var(--line)}
+.grid3 b{display:block;font-size:80px;line-height:1;color:var(--hot)}.grid3 h2{font-size:28px;margin:10px 0}
+.shout{text-align:center;padding:90px 20px}.shout h2{font-size:clamp(60px,16vw,200px)}
+
+/* C: the life of a paper */
+#life .intro{text-align:center;padding:11vh 20px 4vh}#life h1{font:500 clamp(38px,6.5vw,72px)/1.08 var(--serif)}#life .intro p{color:var(--mute);font-size:18px}
+.story{display:grid;grid-template-columns:1.1fr 1fr;gap:5vw;max-width:1080px;margin:auto;padding:0 24px}
+.stagewrap{position:sticky;top:57px;height:calc(100vh - 57px);display:flex;align-items:center}
+.sheet{position:relative;width:100%;height:min(520px,75vh);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:28px;box-shadow:0 30px 60px -35px #0008;overflow:hidden;font:15px/1.7 var(--serif)}
+.layer{position:absolute;inset:28px;opacity:0;translate:0 24px;transition:opacity .4s,translate .4s;pointer-events:none}.layer.on{opacity:1;translate:0}
+.url{border:1px dashed var(--line);border-radius:6px;padding:10px;font:13px ui-monospace,monospace}
+.ln{height:9px;background:var(--line);border-radius:4px;margin:12px 0}
+.pg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:18px}.pg i{aspect-ratio:3/4;border:1px solid var(--line);border-radius:3px}.on .pg i.r{background:var(--hot);transition:background .3s calc(var(--k)*90ms)}
+mark{background:#f4d35e66;color:inherit}.margin-note{border-left:3px solid var(--hot);padding-left:12px;margin:16px 0;font:13px/1.5 var(--sans)}
+.layer svg{width:100%;height:80%}
+.step{min-height:80vh;display:flex;flex-direction:column;justify-content:center}.step small{color:var(--hot);font-weight:700}.step h2{font:500 36px/1.15 var(--serif);margin:8px 0}.step p{color:var(--mute);font-size:18px;margin:0}
+.fin{text-align:center;padding:80px 20px}
+
+@media (max-width:720px){.grid3{grid-template-columns:1fr}.story{display:block}.stagewrap{height:52vh;z-index:2;background:var(--bg)}.sheet{height:48vh;padding:18px}.layer{inset:18px}.step{min-height:70vh}.sticky{width:140px;font-size:13px;padding:10px}.board{min-height:100vh}}
+@media (prefers-reduced-motion:reduce){.tape span{animation:none}.layer,.on .pg i.r{transition:none}}
+</style>
+</head>
+<body data-o="sky" data-t="dark">
+<div class="switch" role="group" aria-label="Landing options">
+  <button data-go="sky" aria-pressed="true">A · Night sky</button>
+  <button data-go="loud" aria-pressed="false">B · Loud margins</button>
+  <button data-go="life" aria-pressed="false">C · Life of a paper</button>
+  <button id="mode" type="button">Light / dark</button>
+</div>
+
+<section class="option on" id="sky">
+  <canvas id="stars" aria-label="Animated star map of papers"></canvas>
+  <div class="scene"><div><h1>Every paper is a star.</h1><p>Read enough of them and you get a sky only you could have drawn. Free for students and researchers.</p><a class="cta" href="index.html#/login">Start your sky</a></div></div>
+  <div class="scene" style="justify-content:flex-end"><div><h2>Follow your trail.</h2><p>Your place, your pages, your highlights. The path you took through a subject stays lit.</p></div></div>
+  <div class="scene"><div><h2>See constellations.</h2><p>Papers gather by idea. The gap in the middle is often the question worth asking.</p><a class="cta" href="index.html#/graph">Explore a demo sky</a></div></div>
+</section>
+
+<section class="option" id="loud">
+  <div class="board" id="board">
+    <h1 class="blk">Read it. <em>Mark it.</em> Keep it.</h1>
+    <p>A research desk that remembers what you thought. Drag the notes around. It’s your mess.</p>
+    <a class="cta" href="index.html#/login">Grab a desk</a>
+    <div class="sticky" tabindex="0" style="left:62%;top:9%;rotate:4deg;background:#ffe066">“Wait, does this contradict BERT?”<small>p. 4 · Tuesday</small></div>
+    <div class="sticky" tabindex="0" style="left:73%;top:44%;rotate:-5deg;background:#b2f2bb">“Use this as our baseline.”<small>RRF · 3 weeks ago</small></div>
+    <div class="sticky" tabindex="0" style="left:52%;top:68%;rotate:2deg;background:#ffc9de">“Past me was wrong about this.”<small>reply · yesterday</small></div>
+  </div>
+  <div class="tape blk" aria-hidden="true"><span>Attention Is All You Need ✳ Dense Passage Retrieval ✳ ColBERT ✳ Lost in the Middle ✳ BM25 ✳</span><span>Attention Is All You Need ✳ Dense Passage Retrieval ✳ ColBERT ✳ Lost in the Middle ✳ BM25 ✳</span></div>
+  <div class="grid3">
+    <div><b class="blk">01</b><h2 class="blk">Hoard less</h2><p>Paste a link or DOI. It goes on your shelf, not into tab number 41.</p></div>
+    <div><b class="blk">02</b><h2 class="blk">Argue more</h2><p>Comment on any sentence and jump back to it from your notes.</p></div>
+    <div><b class="blk">03</b><h2 class="blk">Connect it</h2><p>A map of your reading, with a nudge on what to read next.</p></div>
+  </div>
+  <div class="shout"><h2 class="blk">Free.</h2><p>No tiers. No card.</p><a class="cta" href="index.html#/login">Start reading</a></div>
+</section>
+
+<section class="option" id="life">
+  <div class="intro"><h1>The life of a paper<br>you actually remember.</h1><p>Scroll to follow one, from a pasted link to part of what you know.</p><a class="cta" href="index.html#/login">Bring your first paper</a></div>
+  <div class="story">
+    <div class="stagewrap"><div class="sheet" aria-hidden="true">
+      <div class="layer on"><div class="url">arxiv.org/abs/1706.03762</div><h3 style="margin:28px 0 8px">Attention Is All You Need</h3>Vaswani et al. · 2017<div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:60%"></div></div>
+      <div class="layer"><h3>Page 7 of 15</h3><div class="pg" id="pg"></div></div>
+      <div class="layer"><p>Recurrent networks have long been the default for sequence modelling. <mark>Their step-by-step nature limits how much of training can run in parallel</mark>, which matters for long sequences.</p><div class="margin-note"><b>You:</b> Compare with state-space models.</div><div class="margin-note"><b>You, later:</b> Done. See Mamba.</div></div>
+      <div class="layer"><h3>Now it has neighbours</h3><svg viewBox="0 0 300 240"><path d="M150 120L60 50M150 120L250 60M150 120L70 200M150 120L240 190M60 50L250 60" stroke="var(--mute)" fill="none"/><g fill="var(--hot)"><circle cx="150" cy="120" r="24"/><circle cx="60" cy="50" r="13"/><circle cx="250" cy="60" r="10"/><circle cx="70" cy="200" r="9"/></g><circle cx="240" cy="190" r="12" fill="var(--card)" stroke="var(--hot)" stroke-dasharray="4 3"/><g fill="var(--ink)" font-size="12" text-anchor="middle"><text x="150" y="160">this paper</text><text x="240" y="220">read next</text></g></svg></div>
+    </div></div>
+    <div>
+      <div class="step"><small>FOUND</small><h2>Paste it and it’s yours.</h2><p>A link, a DOI, or a search result. No filing.</p></div>
+      <div class="step"><small>READ</small><h2>Stop anywhere.</h2><p>Every page you finish stays filled in.</p></div>
+      <div class="step"><small>MARKED</small><h2>Talk back to it.</h2><p>Highlights and comments stay pinned to the sentence.</p></div>
+      <div class="step"><small>CONNECTED</small><h2>It joins the rest.</h2><p>Your graph grows, and points to what’s worth reading next.</p></div>
+    </div>
+  </div>
+  <div class="fin"><h1>Give your next paper<br>a better life.</h1><p>Free for students and researchers.</p><a class="cta" href="index.html#/login">Start now</a></div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], body=document.body;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const defaults={sky:"dark",loud:"light",life:"light"};
+function show(o){
+  body.dataset.o=o;body.dataset.t=defaults[o];
+  $$(".option").forEach(s=>s.classList.toggle("on",s.id===o));
+  $$("[data-go]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.go===o));
+  history.replaceState(null,"","#"+o);scrollTo(0,0);size();scene();
+}
+$$("[data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
+$("#mode").onclick=()=>{body.dataset.t=defaults[body.dataset.o]=body.dataset.t==="dark"?"light":"dark"};
+
+/* A: stars drift between three arrangements as you scroll */
+const cv=$("#stars"), cx=cv.getContext("2d");
+let W=0,H=0,stage=0,mouse={x:-999,y:-999};
+const names=["Attention","BERT","DPR","RAG","ColBERT","BM25","RRF","SBERT","T5","Lost in the Middle"];
+const stars=Array.from({length:90},(_,i)=>({r:i<10?4:1+Math.random()*1.4,sx:Math.random(),sy:Math.random(),x:Math.random(),y:Math.random(),p:Math.random()*6}));
+function target(s,i){
+  const wide=W>720;
+  if(i>=10||stage===0){const k=i<10?.12:0;return [s.sx*(1-k)+(wide?.72:.5)*k,s.sy]}
+  if(stage===1){const t=i/9;return [(wide?.08:.1)+t*(wide?.46:.8),.82-t*.62+Math.sin(t*9)*.07]}
+  const c=[[.62,.3],[.82,.62],[.58,.74]][i%3], a=Math.floor(i/3)*1.75+(i%3);
+  return [(wide?c[0]:c[0]-.2)+Math.cos(a)*.11,c[1]+Math.sin(a)*.13];
+}
+function size(){const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+function frame(t){
+  if(body.dataset.o==="sky"){
+    const css=getComputedStyle(body), ink=css.getPropertyValue("--ink"), hot=css.getPropertyValue("--hot");
+    cx.clearRect(0,0,W,H);
+    const pts=stars.map((s,i)=>{const [tx,ty]=target(s,i), e=calm?1:.045;s.x+=(tx-s.x)*e;s.y+=(ty-s.y)*e;
+      return [s.x*W+(calm?0:Math.sin(t/1400+s.p)*3),s.y*H+(calm?0:Math.cos(t/1700+s.p)*3)]});
+    const line=(a,b,al)=>{cx.globalAlpha=al;cx.strokeStyle=hot;cx.beginPath();cx.moveTo(...pts[a]);cx.lineTo(...pts[b]);cx.stroke()};
+    if(stage===1)for(let i=0;i<9;i++)line(i,i+1,.6);
+    if(stage===2)for(let i=0;i<7;i++)line(i,i+3,.55);
+    pts.forEach(([x,y],i)=>{
+      const near=Math.hypot(x-mouse.x,y-mouse.y)<(i<10?40:90);
+      if(near){cx.globalAlpha=.35;cx.strokeStyle=hot;cx.beginPath();cx.moveTo(x,y);cx.lineTo(mouse.x,mouse.y);cx.stroke()}
+      cx.globalAlpha=i<10?1:.5;cx.fillStyle=i<10?hot:ink;cx.beginPath();cx.arc(x,y,stars[i].r,0,7);cx.fill();
+      if(i<10&&(near||stage>0)){cx.fillStyle=ink;cx.font="12px sans-serif";cx.fillText(names[i],x+9,y+4)}
+    });
+    cx.globalAlpha=1;
+  }
+  requestAnimationFrame(frame);
+}
+addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top}});
+addEventListener("resize",size);
+
+/* scroll drives A's arrangement and C's sheet */
+for(let i=0;i<15;i++){const p=document.createElement("i");if(i<7){p.className="r";p.style.setProperty("--k",i)}$("#pg").append(p)}
+function scene(){
+  const mid=innerHeight*.6, at=els=>Math.max(0,els.filter(e=>e.getBoundingClientRect().top<mid).length-1);
+  stage=at($$(".scene"));
+  const k=at($$(".step"));$$(".layer").forEach((l,i)=>l.classList.toggle("on",i===k));
+}
+addEventListener("scroll",scene,{passive:true});
+
+/* B: drag notes with pointer or arrow keys */
+$$(".sticky").forEach(n=>{
+  let dx=0,dy=0,z=1;
+  n.onpointerdown=e=>{n.setPointerCapture(e.pointerId);dx=e.clientX-n.offsetLeft;dy=e.clientY-n.offsetTop;n.style.zIndex=++z+5};
+  n.onpointermove=e=>{if(n.hasPointerCapture(e.pointerId)){n.style.left=e.clientX-dx+"px";n.style.top=e.clientY-dy+"px"}};
+  n.onkeydown=e=>{const m={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];if(m){e.preventDefault();n.style.left=n.offsetLeft+m[0]+"px";n.style.top=n.offsetTop+m[1]+"px"}};
+});
+/* notes start below the headline on phones */
+if(innerWidth<=720)$$(".sticky").forEach((n,i)=>{n.style.left=[6,50,25][i]+"%";n.style.top=[68,74,84][i]+"%"});
+
+const first=location.hash.slice(1);show(defaults[first]?first:"sky");requestAnimationFrame(frame);
+</script>
+</body>
+</html>
