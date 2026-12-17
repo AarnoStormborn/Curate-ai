@@ -1,0 +1,166 @@
+# Curate AI: backend requirements, Phase 1
+
+A research hub for students and researchers: find sources, read them with tracked progress, take notes, and see them as a graph. Phase 2 (personal knowledge base) is out of scope; section 4 says how it is left open.
+
+## 1. Architecture
+
+Keep a single deployable: Fastify + TypeScript + SQLite (FTS5, sqlite-vec) + local embeddings, one disk volume, one instance. Move to Postgres + pgvector only when a second instance or heavy write load requires it. Keep all SQL behind `db/` repositories.
+
+| Current code | Action |
+|---|---|
+| Monorepo, shared Zod schemas, Docker | Keep |
+| Embedder, chunker, hybrid/RRF, vector search, eval harness | Keep; add visibility filtering |
+| `bm25.ts` `toFtsQuery` | **Fix** (below) |
+| LLM rerank/expand | Keep; signed-in only, per-user daily quota (each call costs money) |
+| arXiv/RSS/Reddit ingestion, seed | Keep as operator jobs filling the public corpus; `AUTO_SEED=false` in production |
+| `documents` table and repo | Rebuild (section 4); every read takes a viewer id |
+| `POST/DELETE /api/documents`, `POST /api/ingest` | **Unauthenticated today.** Require auth; ingest becomes admin-only. Do this before any deployment |
+
+**BM25 fix.** Every token is currently ANDed, so natural-language questions get no keyword hits. Drop stopwords and OR the remaining quoted terms, letting BM25 rank. Keep quoted user phrases as phrases. Verify with the eval harness, adding natural-language queries to the gold set.
+
+**Background work.** A `jobs` table and an in-process worker handle fetching, text extraction, embedding and edge building. Requests return `202` with a job id.
+
+## 2. Auth
+
+**Recommendation: Google sign-in only** (OIDC authorization code + PKCE, via a maintained library such as `arctic` or `openid-client`). No passwords, reset flow or mail service. Email magic link is the alternative for users without Google, but needs an email provider; it can be added later through `identities`.
+
+- Identify users by (`provider`, `sub`), never by email alone. Request only `openid email profile`.
+- Server-side session: random 256-bit token in an `HttpOnly; Secure; SameSite=Lax` cookie, only its hash stored, 30-day sliding expiry.
+- Mutations require a matching `Origin` header (CSRF). Serve UI and API from one origin; restrict CORS.
+- Local development and tests: a dev-login route that is registered only when `AUTH_DEV=true` and the server is bound to localhost.
+- Admins: allowlist of emails in env, checked only when the provider reports the email verified.
+
+## 3. Per-user isolation
+
+- `documents.owner_id NULL` means public: metadata imported by the server from trusted scholarly APIs or operator feeds. Users cannot edit it.
+- Anything from a user URL, upload or manual entry is private (`owner_id = user`), even if another user added the same URL. No cross-user dedup of private content.
+- Visibility rule, implemented once: `owner_id IS NULL OR owner_id = :viewer`. Apply it to FTS, vector, lists, detail, files, graph and LLM candidates.
+- sqlite-vec picks the top k before joins filter. Give `chunks_vec` a partition key `scope` (`public` or user id), query both scopes and merge.
+- All other user tables carry `user_id`. Another user's resource returns `404`.
+- Required test: two users, every endpoint, no leakage.
+
+## 4. Data model
+
+Ids are UUID text; times are ISO 8601 UTC; `*` marks a unique constraint. Delete of a user cascades to their rows and files.
+
+| Table | Columns |
+|---|---|
+| `users` | id, email, name, avatar_url, created_at |
+| `identities` | user_id, provider, subject; *(provider, subject) |
+| `sessions` | token_hash*, user_id, expires_at |
+| `documents` | seq INTEGER PK, id*, owner_id?, kind (paper, article, webpage, post, other), origin (arxiv, openalex, rss, reddit, url, upload, manual, seed), title, abstract, content, url, canonical_url, doi, arxiv_id, authors_json, venue, published_at, license, oa_status, pdf_url, access (open, paywalled, unknown), source_id?, metadata, created_at; *(coalesce(owner_id,''), canonical_url) |
+| `document_chunks` | id, document_id, chunk_index, page?, content |
+| `documents_fts`, `chunks_vec` | indexes; FTS rowid = `documents.seq`, so VACUUM cannot renumber it |
+| `library_items` | id, user_id, document_id, saved_at, status, status_manual, percent, last_position_json, pages_read_json, page_count, seconds_read, started_at, finished_at, last_read_at; *(user_id, document_id) |
+| `reading_days` | user_id, date, seconds_read; *(user_id, date), updated by the progress heartbeat |
+| `files` | id, user_id, document_id, sha256, bytes, mime, storage_key, created_at |
+| `annotations` | id, user_id, document_id, file_id?, parent_id?, kind, color, body_md, anchor_json, created_at, updated_at |
+| `tags`, `taggings` | tags(id, user_id, name; *(user_id, name)); taggings(tag_id, target_type, target_id) |
+| `collections`, `collection_items` | user-named reading lists |
+| `links` | id, user_id, from_type, from_id, to_type, to_id, label (user-made edges) |
+| `sources` | id, user_id, name, homepage_url, type (journal, database, newsletter, other), is_paid, access_via (personal, institution, none), proxy_prefix?, cost_amount?, cost_currency?, billing_period?, renews_on?, notes |
+| `document_relations` | from_document_id, type (cites), external_ref, to_document_id? |
+| `similar_edges` | user_id, document_a, document_b, score |
+| `jobs`, `usage_counters`, `ingest_runs` | background work, quotas, existing audit |
+
+Migration v2 rebuilds `documents` (the `source_type` CHECK and global `url UNIQUE` must go), maps existing rows to public, and reindexes both indexes. Add only forward migrations.
+
+**Phase 2 readiness:** annotations have stable ids and Markdown bodies; `links` and `taggings` are polymorphic, so a future `kb_pages` type attaches without changing existing tables.
+
+## 5. Progress and notes (frontend contract)
+
+**Progress** is one record per user per document (`library_items`). Opening or annotating a document creates it.
+
+- `status`: `unread` | `reading` | `finished`. First reading event moves `unread` to `reading`. It becomes `finished` when `percent >= 90`, or when the user sets it. A manual choice sets `status_manual` and is never overridden automatically.
+- `percent`: integer 0-100, computed by the server, never decreases from reading events. PDF: distinct pages read / page count. HTML/text: furthest scroll fraction. A page counts after it has been at least half visible for 5 seconds. Link-only items have no percent (`null`); status is manual.
+- `lastPosition`: `{page, offset}` (PDF, page from 1, offset 0..1 within page) or `{scroll}` (0..1). This is where the reader resumes; it may move backward.
+- `secondsRead`: active time (tab visible, input within 2 minutes).
+- Client sends a heartbeat every 15 seconds and on close: `{position, pagesRead[], pageCount?, secondsDelta (0..30)}`. Page sets are merged, so retries are safe except for seconds; a client `eventId` deduplicates them.
+- "Reset progress" clears percent, pages, position and status, not notes.
+
+**Notes** are `annotations`, private to their author:
+
+- `kind`: `highlight` (anchor required, body optional), `note` (body required; anchor optional, none without a `parent_id` means a whole-document note), `bookmark` (anchor required, no body).
+- Anchor, PDF: `{type:"pdf", page, quote, prefix, suffix, rects:[{x,y,w,h}]}` with rects normalized 0..1 to the page. HTML/text: `{type:"text", quote, prefix, suffix, start, end}`. Quote plus context re-locates the anchor if the file changes; if it cannot, show it as "unanchored", never delete it.
+- Comments on a highlight: the first is the highlight's `body_md`; later ones are `note` rows with `parent_id` set to it and no anchor of their own. Deleting the highlight deletes them.
+- `color`: yellow, green, blue, pink. `body_md`: up to 20,000 characters, sanitized on render. Tags optional.
+
+## 6. API
+
+All under `/api`, JSON, Zod schemas in `packages/shared`, cursor pagination (`?cursor=&limit=`), errors `{error, details?}`. Everything except health and auth requires a session.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `GET /auth/google`, `GET /auth/google/callback`, `POST /auth/logout`, `GET/DELETE /me`, `GET /me/export` |
+| Search | `GET /search?q=&scope=all\|library\|public&mode=&kind=&from=&to=` ; `GET /discover?q=` (live external results); `POST /discover/import {provider, externalId}` |
+| Documents | `GET /documents`, `GET/PATCH/DELETE /documents/:id` (writes: own only), `POST /documents` (manual), `POST /documents/url {url}`, `POST /documents/upload`, `POST /documents/:id/file` |
+| Reading | `GET /documents/:id/reader` (returns `{mode: pdf\|text\|external, pdfUrl?, fileId?, lastPosition}`), `GET /files/:id` (owner only, range requests) |
+| Library | `GET /library?status=&tag=&sort=`, `PUT/DELETE /library/:documentId`, `PATCH /library/:documentId` (status), `POST /library/:documentId/progress`, `POST /library/:documentId/reset` |
+| Notes | `GET /documents/:id/annotations`, `POST /annotations`, `PATCH/DELETE /annotations/:id`, `GET /annotations?q=&tag=` (own private FTS index) |
+| Organize | CRUD `/tags`, `/collections`, `/links`, `/sources` |
+| Graph | `GET /graph?scope=read\|library&types=&center=&depth=` returns `{nodes:[{id,type,label,status?,percent?}], edges:[{source,target,type,weight}]}` |
+| Dashboard | `GET /workbench` (continue reading, recent notes, counts, upcoming renewals) |
+| Jobs/admin | `GET /jobs/:id`, `POST /admin/ingest`, `GET /admin/ingest-runs`, `GET /health` |
+
+Removing from library keeps annotations. Deleting a private document removes its file and notes, after UI confirmation. Rate-limit per user, and per IP on auth.
+
+## 7. Finding sources and ingesting URLs
+
+**External discovery:** OpenAlex for cross-discipline metadata, citations and open-access locations; arXiv API for preprints. OpenAlex needs an API key and has a free daily allowance (about $1/day with a key, per its docs; confirm before launch), so cache responses and batch lookups. The arXiv API allows one request per 3 seconds over one connection, so use a single global queue. Semantic Scholar and Unpaywall are optional later additions.
+
+**URL ingestion:** recognize DOI and arXiv links first and resolve them through the APIs. Otherwise fetch the page, extract title and readable text (Readability), chunk and embed. A fetch that is blocked, paywalled or needs JavaScript still saves a link-only item the user can title and annotate. No headless browser in Phase 1.
+
+**SSRF protection**, one `safeFetch` used for every user-influenced URL, including existing RSS and `pdf_url` fetches of that origin:
+
+1. `http`/`https` only, ports 80/443, no userinfo in the URL.
+2. Resolve DNS and reject if any address is not public unicast: loopback, private, link-local (including `169.254.169.254`), CGNAT, multicast, reserved, and IPv4-mapped/NAT64 IPv6 forms.
+3. Pin the connection to the validated address (custom lookup), which prevents DNS rebinding.
+4. Follow at most 5 redirects manually, re-checking each.
+5. Timeouts (5s connect, 20s total), size caps after decompression (5 MB HTML, 50 MB PDF), content-type and magic-byte checks.
+6. Send no cookies or credentials; do not return raw responses or internal error detail to the client.
+7. Never render fetched HTML as is; store extracted text or sanitized HTML. Parse PDFs in a worker with memory and time limits.
+
+## 8. PDFs and licensing
+
+- **arXiv:** its API terms prohibit hosting e-prints unless the license permits. The reader loads the PDF in the browser directly from `arxiv.org` (it currently sends `access-control-allow-origin: *`), linking the abstract page. No server proxy or cache. The server may extract text for search; whether it may keep that full text is an open decision, so default to metadata and abstract only.
+- **Other open access:** load from the publisher URL if CORS allows; otherwise `mode: external` (open in a new tab) and offer upload. Cache server-side only for licenses that allow redistribution (for example CC BY, CC0), recording the license.
+- **Uploads:** private to the uploader, never shared or deduplicated across users, 50 MB per file, per-user quota (1 GB suggested). Stored outside the web root by generated key; served only through `GET /files/:id` with `nosniff`. Show a "you have the right to store this" notice and keep a takedown contact.
+- Never bypass paywalls or use shadow libraries.
+- Scanned PDFs without text are readable but not searchable or highlightable (no OCR in Phase 1).
+
+## 9. Paid sources
+
+`sources` records what the user pays for or can access: name, homepage, cost, renewal date, access route. **No third-party usernames, passwords, cookies or tokens are accepted or stored**, and free-text notes carry a warning. The user signs in on the provider's site in their own browser; the app only links out, optionally prefixing an institution's library proxy URL (validated `https`, used only client-side). The server never fetches behind a login. To read in-app, the user uploads a PDF they downloaded themselves. Documents link to a source by domain match or manual choice.
+
+## 10. Graph edges
+
+"Read" means status `reading` or `finished`. Nodes: documents, plus optional author and tag nodes. Edges are limited to documents visible to the viewer.
+
+| Edge | Derivation | Weight |
+|---|---|---|
+| `cites` | OpenAlex referenced works matched by id/DOI to in-scope documents | 1 |
+| `similar` | cosine of mean chunk embeddings; top 5 per document above a threshold (start 0.6, tune) | cosine |
+| `author` | shared author id (name match only within one provider) | count |
+| `tag` | shared user tag | count |
+| `link` | user-created | 1 |
+
+Store only `cites` and `similar`; compute the rest per request. Recompute a document's edges by job when it enters the library or its content changes. Cap responses at 300 nodes and drop weakest edges first.
+
+## 11. Milestones
+
+1. **Secure base:** auth, sessions, migration v2, visibility rule, lock down write routes, BM25 fix. Exit: isolation tests and eval pass.
+2. **Sources:** `safeFetch` and its tests, URL/upload/manual add, jobs, discovery and import, paid sources.
+3. **Reading:** reader endpoint, files, library, progress.
+4. **Notes:** annotations, tags, collections, note search.
+5. **Graph and workbench:** edges, graph and dashboard endpoints.
+6. **Launch:** quotas, rate limits, export and account deletion, backups (SQLite plus files), privacy notice.
+
+## 12. Open decisions
+
+1. Google only (recommended), or magic link too at launch?
+2. Open sign-up or invite/allowlist at first? (Recommended: allowlist, to bound cost.)
+3. Keep extracted arXiv full text for search? Needs a terms/legal check; default is abstract only.
+4. Hosting target (needs a persistent disk) and upload quota.
+5. LLM rerank/expand for all users or off by default, and at what daily quota?
+6. Keep Reddit and RSS in the public corpus for a research audience?
+7. Will the product be commercial? This affects content licenses and API terms.

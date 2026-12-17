@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-t="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curate AI — every paper is a star</title>
+<style>
+:root{--serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;--bg:#f4f2ec;--ink:#171a2b;--mute:#5d6078;--line:#dcd8cc;--hot:#9a6208;--on-hot:#fff;--card:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-t=light]){--bg:#0b0e17;--ink:#eceaf4;--mute:#9a9cb4;--line:#262a3d;--hot:#f2c46d;--on-hot:#1a1405;--card:#131726}}
+:root[data-t=dark]{--bg:#0b0e17;--ink:#eceaf4;--mute:#9a9cb4;--line:#262a3d;--hot:#f2c46d;--on-hot:#1a1405;--card:#131726}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{margin:0;font-weight:500;font-family:var(--serif);line-height:1.1}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer;background:none}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+nav{position:fixed;inset:0 0 auto;height:57px;z-index:10;display:flex;align-items:center;gap:18px;padding:0 24px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px)}
+nav b{font:500 19px var(--serif);margin-right:auto}nav button{border:1px solid var(--line);border-radius:30px;padding:5px 12px;font-size:14px}
+.cta{display:inline-block;padding:13px 26px;background:var(--hot);color:var(--on-hot);border-radius:30px;font-weight:600}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+.screen{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px 20px}
+.screen h1{font-size:clamp(42px,8vw,92px);max-width:12ch;text-shadow:0 0 24px var(--bg)}.screen p{color:var(--mute);font-size:19px;max-width:500px;text-shadow:0 0 12px var(--bg),0 0 6px var(--bg)}
+.hint{margin-top:44px;font-size:13px;color:var(--mute)}
+.bridge{min-height:60vh;display:flex;align-items:flex-end;justify-content:center;text-align:center;padding:0 20px 6vh}.bridge h2{font-size:clamp(30px,5vw,52px)}
+.story{display:grid;grid-template-columns:1.1fr 1fr;gap:5vw;max-width:1080px;margin:auto;padding:0 24px}
+.stagewrap{position:sticky;top:57px;height:calc(100vh - 57px);display:flex;align-items:center}
+.sheet{position:relative;width:100%;height:min(520px,75vh);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:28px;box-shadow:0 30px 60px -35px #0008;overflow:hidden;font:15px/1.7 var(--serif)}
+.layer{position:absolute;inset:28px;opacity:0;translate:0 24px;transition:opacity .4s,translate .4s;pointer-events:none}.layer.on{opacity:1;translate:0}
+.url{border:1px dashed var(--line);border-radius:6px;padding:10px;font:13px ui-monospace,monospace}
+.ln{height:9px;background:var(--line);border-radius:4px;margin:12px 0}
+.pg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:18px}.pg i{aspect-ratio:3/4;border:1px solid var(--line);border-radius:3px}.on .pg i.r{background:var(--hot);transition:background .3s calc(var(--k)*90ms)}
+mark{background:#f4d35e66;color:inherit}.margin-note{border-left:3px solid var(--hot);padding-left:12px;margin:16px 0;font:13px/1.5 var(--sans)}
+.layer svg{width:100%;height:80%}
+.step{min-height:80vh;display:flex;flex-direction:column;justify-content:center}.step small{color:var(--hot);font-weight:700}.step h2{font:500 36px/1.15 var(--serif);margin:8px 0}.step p{color:var(--mute);font-size:18px;margin:0}
+footer{text-align:center;padding:24px;color:var(--mute);font-size:13px}
+@media (max-width:720px){.story{display:block}.stagewrap{height:52vh;z-index:2;background:var(--bg)}.sheet{height:48vh;padding:18px}.layer{inset:18px}.step{min-height:70vh}}
+@media (prefers-reduced-motion:reduce){.layer,.on .pg i.r{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<nav><b>Curate AI</b><button id="mode" type="button">Light / dark</button><a href="index.html#/login">Sign in</a></nav>
+<header class="screen" id="hero">
+  <h1>Every paper is a star.</h1>
+  <p>Read enough of them and you get a sky only you could have drawn. Free for students and researchers.</p>
+  <a class="cta" href="index.html#/login">Start your sky</a>
+  <span class="hint">Scroll to follow one ↓</span>
+</header>
+<main>
+  <div class="bridge"><h2>It starts with just one.</h2></div>
+  <div class="story">
+    <div class="stagewrap"><div class="sheet" aria-hidden="true">
+      <div class="layer on"><div class="url">arxiv.org/abs/1706.03762</div><h3 style="margin:28px 0 8px">Attention Is All You Need</h3>Vaswani et al. · 2017<div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:60%"></div></div>
+      <div class="layer"><h3>Page 7 of 15</h3><div class="pg" id="pg"></div></div>
+      <div class="layer"><p>Recurrent networks have long been the default for sequence modelling. <mark>Their step-by-step nature limits how much of training can run in parallel</mark>, which matters for long sequences.</p><div class="margin-note"><b>You:</b> Compare with state-space models.</div><div class="margin-note"><b>You, later:</b> Done. See Mamba.</div></div>
+      <div class="layer"><h3>Now it has neighbours</h3><svg viewBox="0 0 300 240"><path d="M150 120L60 50M150 120L250 60M150 120L70 200M150 120L240 190M60 50L250 60" stroke="var(--mute)" fill="none"/><g fill="var(--hot)"><circle cx="150" cy="120" r="24"/><circle cx="60" cy="50" r="13"/><circle cx="250" cy="60" r="10"/><circle cx="70" cy="200" r="9"/></g><circle cx="240" cy="190" r="12" fill="var(--card)" stroke="var(--hot)" stroke-dasharray="4 3"/><g fill="var(--ink)" font-size="12" text-anchor="middle"><text x="150" y="160">this paper</text><text x="240" y="220">read next</text></g></svg></div>
+    </div></div>
+    <div>
+      <div class="step"><small>FOUND</small><h2>Paste it and it’s yours.</h2><p>A link, a DOI, or a search result. No filing.</p></div>
+      <div class="step"><small>READ</small><h2>Stop anywhere.</h2><p>Every page you finish stays filled in.</p></div>
+      <div class="step"><small>MARKED</small><h2>Talk back to it.</h2><p>Highlights and comments stay pinned to the sentence.</p></div>
+      <div class="step"><small>CONNECTED</small><h2>It joins the rest.</h2><p>Your graph grows, and points to what’s worth reading next.</p></div>
+    </div>
+  </div>
+  <section class="screen" id="finale">
+    <h1>Then it has company.</h1>
+    <p>Every paper you keep makes the next one easier to place.</p>
+    <a class="cta" href="index.html#/login">Bring your first paper</a>
+  </section>
+</main>
+<footer>Curate AI · free for students and researchers · mockup with sample content</footer>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], root=document.documentElement;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+$("#mode").onclick=()=>{const dark=root.dataset.t?root.dataset.t==="dark":matchMedia("(prefers-color-scheme:dark)").matches;root.dataset.t=dark?"light":"dark"};
+
+/* one star field: scattered, then drawn into a single paper, then a constellation */
+const cv=$("#stars"), cx=cv.getContext("2d");
+let W=0,H=0,mouse={x:-999,y:-999};
+const names=["Your paper","BERT","DPR","RAG","ColBERT","BM25","RRF","SBERT","T5","Lost in the Middle"];
+const links=[[0,1],[1,4],[4,8],[8,9],[0,3],[3,2],[2,5],[5,6],[6,7]];
+const spots=[[.5,.17],[.2,.24],[.8,.22],[.66,.08],[.08,.55],[.92,.5],[.86,.82],[.72,.93],[.12,.82],[.3,.93]];
+const stars=Array.from({length:110},(_,i)=>({r:i<10?4:.7+Math.random()*1.3,sx:Math.random(),sy:Math.random(),x:Math.random(),y:Math.random(),p:Math.random()*6}));
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+const clamp=v=>Math.max(0,Math.min(1,v));
+function frame(t){
+  const css=getComputedStyle(root), ink=css.getPropertyValue("--ink"), hot=css.getPropertyValue("--hot");
+  const gather=clamp(scrollY/H), end=clamp(1-$("#finale").getBoundingClientRect().top/H);
+  const show=Math.max(end,1-clamp((scrollY-H*1.1)/(H*.5)));
+  cx.clearRect(0,0,W,H);
+  const pts=stars.map((s,i)=>{
+    let tx=s.sx,ty=s.sy;
+    if(end>0){if(i<10)[tx,ty]=spots[i]}
+    else if(i<10){tx=s.sx+(.5-s.sx)*gather;ty=s.sy+(.45-s.sy)*gather}
+    const e=calm?1:.06;s.x+=(tx-s.x)*e;s.y+=(ty-s.y)*e;
+    return [s.x*W+(calm?0:Math.sin(t/1400+s.p)*3*(1-gather)),s.y*H+(calm?0:Math.cos(t/1700+s.p)*3*(1-gather))];
+  });
+  cx.strokeStyle=hot;cx.lineWidth=1;
+  if(end>.4)links.forEach(([a,b])=>{cx.globalAlpha=(end-.4)*.8;cx.beginPath();cx.moveTo(...pts[a]);cx.lineTo(...pts[b]);cx.stroke()});
+  pts.forEach(([x,y],i)=>{
+    const big=i<10, near=Math.hypot(x-mouse.x,y-mouse.y)<90;
+    cx.globalAlpha=show*(big?1:.45);
+    if(near&&show){cx.globalAlpha=.3;cx.beginPath();cx.moveTo(x,y);cx.lineTo(mouse.x,mouse.y);cx.stroke();cx.globalAlpha=show}
+    cx.fillStyle=big?hot:ink;cx.beginPath();cx.arc(x,y,stars[i].r*(i===0?1+gather*(1-end)*2:1),0,7);cx.fill();
+    if(big&&(near||end>.5)&&show){cx.fillStyle=ink;cx.font="12px sans-serif";cx.textAlign="center";cx.fillText(names[i],x,y+20)}
+  });
+  cx.globalAlpha=1;requestAnimationFrame(frame);
+}
+addEventListener("pointermove",e=>mouse={x:e.clientX,y:e.clientY});
+addEventListener("resize",size);
+
+for(let i=0;i<15;i++){const p=document.createElement("i");if(i<7){p.className="r";p.style.setProperty("--k",i)}$("#pg").append(p)}
+addEventListener("scroll",()=>{
+  const k=Math.max(0,$$(".step").filter(e=>e.getBoundingClientRect().top<innerHeight*.6).length-1);
+  $$(".layer").forEach((l,i)=>l.classList.toggle("on",i===k));
+},{passive:true});
+size();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
