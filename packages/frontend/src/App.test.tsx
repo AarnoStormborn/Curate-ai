@@ -1,80 +1,64 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import App from "./App.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
+import { createMemoryRouter } from "react-router";
+import App, { routes } from "./App.js";
 
-const MOCK_STATS = {
-  documents: 3,
-  chunks: 6,
-  sources: { seed: 3 },
-  embeddingModel: "mock-mini",
-  embeddingDim: 384,
-  lastIngest: null,
-};
+const USER = { id: "u1", email: "a@b.c", name: "Ada", avatarUrl: null, isAdmin: false };
+const providers = { google: true, dev: false };
 
-const MOCK_SEARCH = {
-  query: "embeddings",
-  results: [
-    {
-      documentId: "doc-1",
-      title: "Dense embeddings for semantic search",
-      url: "https://example.com/1",
-      source: "Test",
-      sourceType: "seed",
-      snippet: "Text embeddings map strings to vectors.",
-      score: { rrf: 0.016, bm25: 2.1, from: ["bm25", "vector"] as const },
-      tags: ["embeddings"],
-      publishedAt: "2025-01-01T00:00:00Z",
-    },
-  ],
-  meta: { tookMs: 3, candidates: 1, from: { bm25: 1, vector: 1 }, mode: "hybrid", reranked: false, expanded: false },
-};
-
-function mockFetch(): void {
+function mockMe(user: typeof USER | null): void {
   vi.stubGlobal(
     "fetch",
-    vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/stats")) {
-        return Promise.resolve(new Response(JSON.stringify(MOCK_STATS), { status: 200 }));
-      }
-      if (url.includes("/search")) {
-        return Promise.resolve(new Response(JSON.stringify(MOCK_SEARCH), { status: 200 }));
-      }
-      return Promise.resolve(new Response("not found", { status: 404 }));
-    }),
+    vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        String(input).includes("/auth/me")
+          ? new Response(JSON.stringify({ user, providers }), { status: 200 })
+          : new Response("{}", { status: 404 }),
+      ),
+    ),
   );
 }
+const open = (path: string) =>
+  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 
-beforeEach(() => {
-  mockFetch();
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
+
+describe("routing and auth", () => {
+  it("shows the landing page to signed-out visitors", async () => {
+    mockMe(null);
+    open("/");
+    expect(await screen.findByRole("link", { name: /get started/i })).toBeTruthy();
+  });
+
+  it("redirects a signed-out visitor from a guarded route to login", async () => {
+    mockMe(null);
+    open("/home");
+    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /continue with google/i })).toBeTruthy();
+  });
+
+  it("lets a signed-in user reach the desk", async () => {
+    mockMe(USER);
+    open("/home");
+    expect(await screen.findByRole("heading", { name: /your desk/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /sign out/i })).toBeTruthy();
+  });
+
+  it("sends a signed-in user away from /login", async () => {
+    mockMe(USER);
+    open("/login");
+    expect(await screen.findByRole("heading", { name: /your desk/i })).toBeTruthy();
+  });
 });
 
-describe("App", () => {
-  it("renders the header and stats footer", async () => {
-    render(<App />);
-    expect(screen.getByRole("heading", { name: /curate/i })).toBeTruthy();
-    await waitFor(() => {
-      expect(screen.getByText(/3 documents/i)).toBeTruthy();
-    });
-  });
-
-  it("runs a search and renders result cards", async () => {
-    render(<App />);
-    const input = screen.getByLabelText(/search query/i) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "embeddings" } });
-    fireEvent.click(screen.getByRole("button", { name: /search/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/dense embeddings for semantic search/i)).toBeTruthy();
-    });
-    expect(screen.getByText(/rrf 0.016/i)).toBeTruthy();
-  });
-
-  it("switches retrieval mode", async () => {
-    render(<App />);
-    const select = screen.getByLabelText(/retrieval mode/i) as HTMLSelectElement;
-    expect(select.value).toBe("hybrid");
-    fireEvent.change(select, { target: { value: "rerank" } });
-    expect(select.value).toBe("rerank");
+describe("theme", () => {
+  it("stores the choice once the user toggles", async () => {
+    mockMe(null);
+    open("/");
+    const btn = await screen.findByRole("button", { name: /switch to/i });
+    fireEvent.click(btn);
+    await waitFor(() => expect(localStorage.getItem("curate-theme")).toMatch(/light|dark/));
+    expect(document.documentElement.dataset.theme).toBe(localStorage.getItem("curate-theme"));
   });
 });

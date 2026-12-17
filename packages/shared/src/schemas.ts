@@ -145,3 +145,19 @@ export const IngestRun = z.object({
   completedAt: z.string().nullable(),
 });
 export type IngestRun = z.infer<typeof IngestRun>;
+
+export const AuthUser = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  avatarUrl: z.string().nullable(),
+  isAdmin: z.boolean(),
+});
+export type AuthUser = z.infer<typeof AuthUser>;
+
+/** GET /api/auth/me. `user` is null when signed out. */
+export const AuthMe = z.object({
+  user: AuthUser.nullable(),
+  providers: z.object({ google: z.boolean(), dev: z.boolean() }),
+});
+export type AuthMe = z.infer<typeof AuthMe>;
