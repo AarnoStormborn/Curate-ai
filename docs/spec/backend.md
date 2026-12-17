@@ -11,7 +11,7 @@ Keep a single deployable: Fastify + TypeScript + SQLite (FTS5, sqlite-vec) + loc
 | Monorepo, shared Zod schemas, Docker | Keep |
 | Embedder, chunker, hybrid/RRF, vector search, eval harness | Keep; add visibility filtering |
 | `bm25.ts` `toFtsQuery` | **Fix** (below) |
-| LLM rerank/expand | Keep; signed-in only, per-user daily quota (each call costs money) |
+| LLM rerank/expand | Not part of the product (decision: no LLM features, see section 13). Code stays for offline evaluation only |
 | arXiv/RSS/Reddit ingestion, seed | Keep as operator jobs filling the public corpus; `AUTO_SEED=false` in production |
 | `documents` table and repo | Rebuild (section 4); every read takes a viewer id |
 | `POST/DELETE /api/documents`, `POST /api/ingest` | **Unauthenticated today.** Require auth; ingest becomes admin-only. Do this before any deployment |
@@ -161,6 +161,33 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 2. Open sign-up or invite/allowlist at first? (Recommended: allowlist, to bound cost.)
 3. Keep extracted arXiv full text for search? Needs a terms/legal check; default is abstract only.
 4. Hosting target (needs a persistent disk) and upload quota.
-5. LLM rerank/expand for all users or off by default, and at what daily quota?
+5. ~~LLM rerank/expand quota~~ Resolved: no LLM features. AI means semantic search and recommendations (section 13).
 6. Keep Reddit and RSS in the public corpus for a research audience?
 7. Will the product be commercial? This affects content licenses and API terms.
+
+## 13. Semantic search and recommendations (no LLM)
+
+"AI" in this product means embeddings and ranking, run locally with the existing model (`all-MiniLM-L6-v2`, 384 dimensions). There are no per-request model fees and no text leaves the server. No chat, summaries or generated text.
+
+**Vectors.** `document_vectors(document_id, vector)`: the mean of a document's chunk vectors, normalised. `annotation_vectors(annotation_id, user_id, vector)` for notes and highlight quotes, private to their author. Both are built by the background job that already embeds chunks. Changing the embedding model means re-embedding everything, so record the model name next to each vector.
+
+**Features**
+| Feature | Method | Endpoint |
+|---|---|---|
+| Search by meaning | Existing hybrid (BM25 + vector + RRF) over documents; same for the user's own notes | `GET /search?scope=notes` |
+| Related papers | Nearest neighbours of the document vector among public documents and the viewer's own | `GET /documents/:id/related` |
+| Read next | Score each unread library item by cosine to the viewer's *interest vector* (below), plus a small boost for recently added | `GET /recommendations/next` |
+| New to you | For a search result, the highest cosine to any library document: above 0.75 "familiar", below 0.45 "new territory" (start values, tune with data). Compares similarity only, so it cannot say what is new | field `novelty` on search results |
+| Suggested tags | Vote among the viewer's most similar tagged documents; show tags with at least two votes | `GET /documents/:id/tag-suggestions` |
+
+**Interest vector.** Weighted mean of the viewer's document vectors: finished and highlighted papers count most, started papers less, saved-only least; each weight decays with a 60-day half-life. Computed on demand per user (a few hundred vectors at most), or cached and invalidated when progress or annotations change.
+
+**Explanations are required.** Every recommendation returns `because: [{documentId, title}]`, the two or three library items that contributed most, so the UI can say "similar to papers you highlighted". If nothing is close enough, return no recommendation instead of a weak one.
+
+**Privacy and isolation.** Interest vectors and note vectors are per user and never used for anyone else's results. Public documents are compared against the viewer's library inside the same visibility rule as everything else (section 3). No cross-user "people also read".
+
+**Cold start.** With fewer than 3 library items, hide read next and novelty; related papers and tag suggestions still work for any document.
+
+**Quality.** Extend the evaluation harness with a gold set for related-paper pairs and track recall and MRR as for search. Compare the current model with a scientific-paper model before launch; do not switch without re-running the numbers.
+
+**Cost.** Embedding runs on our own CPU. Cap library size and uploaded text length per user so a bulk upload cannot saturate the job queue.

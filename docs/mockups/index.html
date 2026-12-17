@@ -54,6 +54,7 @@ section[data-view]{display:none}section.on{display:block}
 .shelf hr{flex:none;width:1px;height:120px;border:0;background:var(--border);margin:0 14px}
 #peek{min-height:24px;margin:10px 0 0}
 @media (prefers-reduced-motion:reduce){.spine{transition:none}}
+.tag.new{border-color:var(--accent);color:var(--accent)}
 .chip[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
 .reader{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:36px}
 article{font:18px/1.75 var(--serif)}article h3{margin-top:28px}
@@ -141,6 +142,8 @@ body.reading .reader.solo aside{display:none}
 #notes .say-c{display:block;width:100%;text-align:left;border:0;padding:6px 0 0;overflow-wrap:anywhere}#notes .say-c+.say-c{border-top:1px dashed var(--border);margin-top:6px}
 #notes .acts{display:flex;gap:10px;align-items:center;margin-top:8px;opacity:.55}#notes .note:hover .acts,#notes .note:focus-within .acts{opacity:1}
 #notes .acts .dot{width:12px;height:12px}#notes .acts .link:last-child{margin-left:auto}#notes form input{margin-top:8px}
+.related{border-top:1px solid var(--border);padding:8px 14px;font-size:13px;max-height:34%;overflow:auto}.related summary{cursor:pointer;color:var(--muted)}
+.rel{padding:8px 0;border-bottom:1px dashed var(--border);display:grid;gap:2px}.rel a{text-decoration:underline;text-underline-offset:3px}.rel small{font-size:12px}
 .empty{padding:28px 8px;text-align:center;color:var(--muted)}
 @media (max-width:720px){body.reading aside{height:auto;max-height:none}}
 </style>
@@ -232,6 +235,11 @@ body.reading .reader.solo aside{display:none}
         <p>Dense retrieval</p>
         <small>4 papers on your shelf touch it. <a href="#/graph" style="text-decoration:underline">See the connections</a></small>
       </div>
+      <div class="margin">
+        <small>Read next</small>
+        <p><a href="#/read" style="text-decoration:underline">Retrieval-Augmented Generation</a></p>
+        <small>Because you highlighted Dense Passage Retrieval and Sentence-BERT.</small>
+      </div>
     </div>
   </div>
 
@@ -250,7 +258,7 @@ body.reading .reader.solo aside{display:none}
 <section data-view="search">
   <form id="searchForm" class="row" style="flex-wrap:nowrap"><input id="q" value="retrieval" aria-label="Search" placeholder="Search papers and sources"><button class="primary">Search</button></form>
   <div class="row" id="filters" style="margin-top:12px">
-    <button class="chip" aria-pressed="true" data-src="">All</button><button class="chip" aria-pressed="false" data-src="arXiv">arXiv</button><button class="chip" aria-pressed="false" data-src="My links">My links</button><button class="chip" aria-pressed="false" data-src="Paid">Paid</button>
+    <button class="chip" aria-pressed="true" data-src="">All</button><button class="chip" aria-pressed="false" data-src="arXiv">arXiv</button><button class="chip" aria-pressed="false" data-src="My links">My links</button><button class="chip" aria-pressed="false" data-src="Paid">Paid</button><button class="chip" aria-pressed="false" data-src="My notes">My notes</button>
   </div>
   <p><small id="count" role="status"></small></p>
   <div id="results"></div>
@@ -276,6 +284,11 @@ body.reading .reader.solo aside{display:none}
         <div class="row" id="colors"><button class="chip" aria-pressed="true" data-c="">All</button><button class="dot" aria-pressed="false" data-c="yellow" aria-label="Yellow only"></button><button class="dot c-green" aria-pressed="false" data-c="green" aria-label="Green only"></button><button class="dot c-blue" aria-pressed="false" data-c="blue" aria-label="Blue only"></button><button class="dot c-pink" aria-pressed="false" data-c="pink" aria-label="Pink only"></button></div>
       </div>
       <div id="notes"></div>
+      <details class="related" open><summary>Related papers</summary>
+        <div class="rel"><a href="#/search">Neural Machine Translation by Jointly Learning to Align and Translate</a><small>Because it is close to the introduction you highlighted.</small><button type="button" class="link save-rel">Save</button></div>
+        <div class="rel"><a href="#/search">BERT: Pre-training of Deep Bidirectional Transformers</a><small>You have read it. Cited by this paper's follow-ups.</small></div>
+        <div class="rel"><a href="#/search">Mamba: Linear-Time Sequence Modeling</a><small>Because of your note “Compare with state-space models”.</small><button type="button" class="link save-rel">Save</button></div>
+      </details>
       <div class="nfoot">
         <textarea id="note" rows="2" placeholder="Write a note…" aria-label="New note"></textarea>
         <div class="row" style="margin-top:6px;justify-content:space-between"><label class="muted" style="font-size:12px"><input type="checkbox" id="onpage" checked style="width:auto"> <span id="onpagesay">On this page</span></label><button id="save" type="button">Add note</button></div>
@@ -335,7 +348,8 @@ $("addForm").onsubmit=e=>{
   e.preventDefault();
   const input=e.target.querySelector("input"), book=el("a","spine",input.value.replace(/^https?:\/\/(www\.)?/,""));
   book.href="#/read";book.style.height="150px";book.dataset.info=input.value+" · just added, fetching details…";
-  $("shelf").prepend(book);$("peek").textContent="Added to your shelf.";input.value="";
+  $("shelf").prepend(book);$("peek").replaceChildren("Added to your shelf. Suggested tags: ");
+  ["retrieval","ranking","long context"].forEach(t=>{const c=el("button","chip","+ "+t);c.type="button";c.style.cssText="font-size:12px;padding:1px 9px;margin-right:6px";c.onclick=()=>{c.textContent="✓ "+t;c.disabled=true};$("peek").append(c)});input.value="";
 };
 
 // workbench: page strips, shelf captions, resurfaced notes
@@ -353,21 +367,29 @@ $("another").onclick=remember;remember();
 
 // search
 const results=[
-  ["Dense Passage Retrieval for Open-Domain QA","arXiv","2020","Learned dense encoders for retrieval can outperform a strong BM25 baseline on open-domain questions."],
-  ["Retrieval-Augmented Generation","arXiv","2020","Combines a retriever with a generator so answers can draw on an external corpus."],
-  ["ColBERT: Efficient Passage Search","Paid","2020","Late interaction keeps token-level matching while staying fast enough for retrieval."],
-  ["Notes on hybrid retrieval","My links","2025","Why fusing lexical and vector rankings is a sensible default."]];
+  // title, source, year, text, novelty, reason, words that match by meaning rather than spelling
+  ["Dense Passage Retrieval for Open-Domain QA","arXiv","2020","Learned dense encoders for retrieval can outperform a strong BM25 baseline on open-domain questions.","familiar","Close to BERT and Sentence-BERT, which you have read","finding relevant passages embeddings"],
+  ["Retrieval-Augmented Generation","arXiv","2020","Combines a retriever with a generator so answers can draw on an external corpus.","familiar","Close to Dense Passage Retrieval, which you are reading","grounding answers external knowledge"],
+  ["ColBERT: Efficient Passage Search","Paid","2020","Late interaction keeps token-level matching while staying fast enough for retrieval.","new","Nothing in your library uses late interaction","token matching ranking"],
+  ["Notes on hybrid retrieval","My links","2025","Why fusing lexical and vector rankings is a sensible default.","familiar","Same topic as your notes on Reciprocal Rank Fusion","combining keyword and semantic search"],
+  ["Mamba: Linear-Time Sequence Modeling","arXiv","2023","A state-space model that scales linearly with sequence length.","new","Far from your reading, but it answers your note on Attention","state-space alternatives long sequences"],
+  ["“Compare with state-space models.”","My notes","Attention Is All You Need · page 1","Your comment on a highlight about step-by-step training.","familiar","Your own note","recurrence alternatives parallel training"]];
 let src="";
 function search(){
-  const q=$("q").value.trim().toLowerCase();
-  const hits=results.filter(r=>(!src||r[1]===src)&&r.join(" ").toLowerCase().includes(q));
-  $("count").textContent=hits.length?`${hits.length} result${hits.length>1?"s":""}`:"Nothing found. Try fewer words or another source.";
-  $("results").replaceChildren(...hits.map(([title,source,year,text])=>{
+  const q=$("q").value.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
+  const spelled=r=>r.slice(0,4).join(" ").toLowerCase().includes(q);
+  const meant=r=>words.some(w=>r[6].toLowerCase().includes(w));
+  const hits=results.filter(r=>(!src||r[1]===src)&&(spelled(r)||meant(r)));
+  $("count").textContent=hits.length?`${hits.length} result${hits.length>1?"s":""}, ranked by meaning as well as spelling`:"Nothing found. Try fewer words or another source.";
+  $("results").replaceChildren(...hits.map(r=>{
+    const [title,source,year,text,novelty,reason]=r;
     const item=el("div","item"), link=el("a"), meta=el("div","row"), save=el("button","","Save to read");
     link.href="#/read";link.append(el("h3","",title));
-    meta.append(el("span","tag",source==="Paid"?"paid · tracked":source),el("small","",year),save);
+    const nov=el("span","tag "+novelty,novelty==="new"?"New territory":"Familiar");nov.title=reason;
+    meta.append(el("span","tag",source==="Paid"?"paid · tracked":source),nov,el("small","",year));
+    if(source!=="My notes")meta.append(save);
     save.onclick=()=>{save.textContent="Saved";save.disabled=true};
-    item.append(link,el("p","muted",text),meta);return item;
+    item.append(link,el("p","muted",text),meta,el("small","","Why: "+reason+(!spelled(r)&&meant(r)?" · matched by meaning":"")));return item;
   }));
 }
 $("searchForm").onsubmit=e=>{e.preventDefault();search()};
@@ -532,6 +554,7 @@ addEventListener("hashchange",openReader);setTimeout(openReader);
 let fitted=0, refit;
 new ResizeObserver(()=>{const w=view.clientWidth;if(!w||!pdfDoc||!fitted)return;
   if(Math.abs(w-fitted)<8)return;fitted=w;clearTimeout(refit);refit=setTimeout(layoutPdf,150)}).observe(view);
+document.querySelectorAll(".save-rel").forEach(b=>b.onclick=()=>{b.textContent="Saved ✓";b.disabled=true});
 $("hidenotes").onclick=e=>{const solo=view.closest(".reader").classList.toggle("solo");e.target.setAttribute("aria-pressed",solo);e.target.textContent=solo?"Show notes":"Hide notes"};
 $("pdfbar").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;const a=b.dataset.pdf;

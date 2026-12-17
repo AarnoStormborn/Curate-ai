@@ -55,6 +55,16 @@ Status values are `unread` / `reading` / `finished`, shown as "To read" / "Readi
 | Graph | nodes (title, short label, year, status, highlight count, tags), typed edges; path and read-next are computed in the browser | `GET /graph`, `POST /links` |
 | Paid sources | name, access route, renewal date | CRUD `/sources` (no view drawn yet) |
 
+## AI features (embeddings only, no chat)
+| Where | Feature | Shown as |
+|---|---|---|
+| Search | Search by meaning, "My notes" scope | normal results; notes results show the note and its page |
+| Search | New to you | tag "Familiar" or "New territory" with the reason on hover |
+| Reader | Related papers | collapsible list under the notes, with "Because…" and a save button |
+| Workbench | Read next | one card with the paper and "Because you highlighted …" |
+| Add link | Suggested tags | chips after adding; click to accept, ignore to dismiss |
+Rules: always show why a suggestion appears; hide the feature instead of showing a weak match; never call it a chat or assistant. Endpoints are in backend.md section 13.
+
 ## Open decisions
 1. Reader format: the mockup shows extracted text, but backend.md section 8 loads arXiv PDFs from arxiv.org and does not host them. Recommended: pdf.js for PDFs, text view for web pages.
 2. Progress: furthest scroll or page reached, versus manual. "Mark as read" stays manual either way.
