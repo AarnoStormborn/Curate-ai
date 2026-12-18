@@ -306,3 +306,33 @@ export const AnnotationInput = z.object({
   parentId: z.string().optional(),
 });
 export type AnnotationInput = z.infer<typeof AnnotationInput>;
+
+// --- Graph (frontend M5). Follows backend.md section 10; node fields beyond id/type/label/status are proposed by the frontend. ---
+
+export const GraphEdgeType = z.enum(["cites", "similar", "author", "tag", "link"]);
+export type GraphEdgeType = z.infer<typeof GraphEdgeType>;
+
+export const GraphNode = z.object({
+  id: z.string(),
+  type: z.enum(["document", "author", "tag"]).default("document"),
+  label: z.string(),
+  /** Short name for the map (for example "BERT"). Falls back to label. */
+  short: z.string().optional(),
+  year: z.number().nullable().optional(),
+  status: ReadingStatus.optional(),
+  percent: z.number().nullable().optional(),
+  highlights: z.number().default(0),
+  tags: z.array(z.string()).default([]),
+});
+export type GraphNode = z.infer<typeof GraphNode>;
+
+export const GraphEdge = z.object({
+  source: z.string(),
+  target: z.string(),
+  type: GraphEdgeType,
+  weight: z.number().default(1),
+});
+export type GraphEdge = z.infer<typeof GraphEdge>;
+
+export const GraphResponse = z.object({ nodes: z.array(GraphNode), edges: z.array(GraphEdge) });
+export type GraphResponse = z.infer<typeof GraphResponse>;

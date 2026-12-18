@@ -4,12 +4,13 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
   Annotation as AnnotationSchema,
   AnnotationList as AnnotationListSchema,
+  GraphResponse as GraphResponseSchema,
   LibraryList as LibraryListSchema,
   ProgressResult as ProgressResultSchema,
   ReaderInfo as ReaderInfoSchema,
@@ -121,6 +122,17 @@ export async function updateAnnotation(id: string, patch: { bodyMd?: string; col
 
 export async function deleteAnnotation(id: string): Promise<void> {
   await request(`/annotations/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** Everything in the library; edge types are filtered in the browser so toggling is instant. */
+export async function fetchGraph(signal?: AbortSignal): Promise<GraphResponse> {
+  return GraphResponseSchema.parse(await request("/graph?scope=library", { signal }));
+}
+
+/** POST /api/links: a user-made connection between two documents. */
+export async function createLink(from: string, to: string): Promise<GraphEdge> {
+  await request("/links", { method: "POST", body: JSON.stringify({ fromType: "document", fromId: from, toType: "document", toId: to }) });
+  return { source: from, target: to, type: "link", weight: 1 };
 }
 
 export async function fetchMe(): Promise<AuthMe> {

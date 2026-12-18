@@ -104,3 +104,21 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 2
 .hl.flash, mark.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 mark.c-green { background: color-mix(in srgb, #3fa66a 28%, transparent); } mark.c-blue { background: color-mix(in srgb, #4a86d8 28%, transparent); } mark.c-pink { background: color-mix(in srgb, #d8598f 28%, transparent); }
 @media (max-width: 900px) { .reader { grid-template-columns: minmax(0, 1fr); } .notespanel { position: static; max-height: none; } }
+
+.gbar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 14px; }
+#find { width: 180px; padding: 5px 10px; }
+.gwrap { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 20px; margin-top: 14px; align-items: start; }
+.canvas { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+#graph { display: block; width: 100%; min-width: 560px; height: auto; }
+#graph line { stroke: var(--muted); stroke-width: 1.2; opacity: 0.5; }
+#graph .similar { stroke-dasharray: 6 4; } #graph .author { stroke-dasharray: 1.5 4; } #graph .tag { stroke: var(--accent); stroke-dasharray: 12 4; }
+#graph .link { stroke: var(--accent); stroke-width: 2.5; }
+#graph line.path { stroke: var(--text); stroke-width: 3; opacity: 1; } #graph line.near { opacity: 1; } #graph line.far { opacity: 0.08; }
+#graph text { fill: var(--muted); font-size: 12px; text-anchor: middle; }
+#graph g { cursor: pointer; transition: transform 0.35s, opacity 0.2s; }
+#graph circle { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+#graph g.read circle { fill: var(--accent); } #graph g.reading circle { fill: color-mix(in srgb, var(--accent) 40%, var(--surface)); }
+#graph g.dim { opacity: 0.18; } #graph g.sel circle { stroke: var(--text); stroke-width: 3; } #graph g.sel text { fill: var(--text); }
+#graph .axis { font-size: 11px; } #graph circle.ring { fill: none; stroke: var(--border); stroke-dasharray: 2 4; }
+@media (prefers-reduced-motion: reduce) { #graph g { transition: none; } }
+@media (max-width: 900px) { .gwrap { grid-template-columns: 1fr; } }
