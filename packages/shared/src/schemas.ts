@@ -77,6 +77,10 @@ export const ScoreBreakdown = z.object({
 });
 export type ScoreBreakdown = z.infer<typeof ScoreBreakdown>;
 
+/** The library papers a suggestion is based on. Every suggestion carries these so the UI can say why. */
+export const Because = z.object({ documentId: z.string(), title: z.string() });
+export type Because = z.infer<typeof Because>;
+
 export const SearchResult = z.object({
   documentId: z.string(),
   chunkId: z.number().optional(),
@@ -88,6 +92,8 @@ export const SearchResult = z.object({
   score: ScoreBreakdown,
   tags: z.array(z.string()).default([]),
   publishedAt: z.string().nullable().optional(),
+  /** Present only when the result is clearly close to (familiar) or far from (new) the user's library. */
+  novelty: z.object({ kind: z.enum(["familiar", "new"]), because: z.array(Because).default([]) }).optional(),
   /** LLM reranker justification, when mode=rerank. */
   rerankReason: z.string().optional(),
 });
@@ -336,3 +342,34 @@ export type GraphEdge = z.infer<typeof GraphEdge>;
 
 export const GraphResponse = z.object({ nodes: z.array(GraphNode), edges: z.array(GraphEdge) });
 export type GraphResponse = z.infer<typeof GraphResponse>;
+
+// --- Suggestions (frontend M6). Embeddings only, no generated text. Endpoints follow backend.md section 13. ---
+
+/** GET /api/documents/:id/related */
+export const RelatedList = z.object({
+  related: z.array(z.object({ documentId: z.string(), title: z.string(), source: z.string().optional(), year: z.number().nullable().optional(), because: z.array(Because).default([]) })),
+});
+export type RelatedList = z.infer<typeof RelatedList>;
+
+/** GET /api/recommendations/next. `recommendation` is null when nothing is close enough. */
+export const NextRecommendation = z.object({
+  recommendation: z.object({ documentId: z.string(), title: z.string(), because: z.array(Because).min(1) }).nullable(),
+});
+export type NextRecommendation = z.infer<typeof NextRecommendation>;
+
+/** GET /api/documents/:id/tag-suggestions */
+export const TagSuggestions = z.object({ suggestions: z.array(z.object({ name: z.string(), votes: z.number() })) });
+export type TagSuggestions = z.infer<typeof TagSuggestions>;
+
+/** GET /api/search?scope=notes */
+export const NoteSearchResponse = z.object({
+  results: z.array(z.object({
+    annotationId: z.string(),
+    documentId: z.string(),
+    title: z.string(),
+    page: z.number().nullable().optional(),
+    quote: z.string().optional(),
+    text: z.string(),
+  })),
+});
+export type NoteSearchResponse = z.infer<typeof NoteSearchResponse>;

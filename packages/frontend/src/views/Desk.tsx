@@ -4,6 +4,7 @@ import { useAsync } from "../lib/useAsync.js";
 import { AddLinkForm } from "../components/AddLinkForm.js";
 import { ResumeCard } from "../components/ResumeCard.js";
 import { WeekRhythm } from "../components/WeekRhythm.js";
+import { ReadNextCard } from "../components/ReadNextCard.js";
 import { Shelf } from "../components/Shelf.js";
 import { Empty, ErrorState, Loading } from "../components/States.js";
 
@@ -33,6 +34,7 @@ export function Desk() {
           ) : (
             <Empty>Nothing open yet. <Link to="/search">Find a paper</Link> or paste a link above.</Empty>
           )}
+          <ReadNextCard />
           <div className="desk">
             <section aria-label="Also open">
               {wb.data.alsoOpen.length > 0 && <h3>Also open</h3>}

@@ -4,7 +4,7 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
@@ -12,6 +12,10 @@ import {
   AnnotationList as AnnotationListSchema,
   GraphResponse as GraphResponseSchema,
   LibraryList as LibraryListSchema,
+  NextRecommendation as NextRecommendationSchema,
+  NoteSearchResponse as NoteSearchResponseSchema,
+  RelatedList as RelatedListSchema,
+  TagSuggestions as TagSuggestionsSchema,
   ProgressResult as ProgressResultSchema,
   ReaderInfo as ReaderInfoSchema,
   Workbench as WorkbenchSchema,
@@ -62,6 +66,28 @@ export async function search(q: string, opts: SearchOptions): Promise<SearchResp
   const params = new URLSearchParams({ q, limit: String(opts.limit ?? 20) });
   if (opts.sourceType) params.set("sourceType", opts.sourceType);
   return SearchResponseSchema.parse(await request(`/search?${params}`, { signal: opts.signal }));
+}
+
+export async function searchNotes(q: string, signal?: AbortSignal): Promise<NoteSearchResponse> {
+  const params = new URLSearchParams({ q, scope: "notes", limit: "20" });
+  return NoteSearchResponseSchema.parse(await request(`/search?${params}`, { signal }));
+}
+
+export async function fetchRelated(docId: string, signal?: AbortSignal): Promise<RelatedList> {
+  return RelatedListSchema.parse(await request(`/documents/${encodeURIComponent(docId)}/related`, { signal }));
+}
+
+export async function fetchNextRecommendation(signal?: AbortSignal): Promise<NextRecommendation> {
+  return NextRecommendationSchema.parse(await request("/recommendations/next", { signal }));
+}
+
+export async function fetchTagSuggestions(docId: string, signal?: AbortSignal): Promise<TagSuggestions> {
+  return TagSuggestionsSchema.parse(await request(`/documents/${encodeURIComponent(docId)}/tag-suggestions`, { signal }));
+}
+
+/** Proposed endpoint: attach a tag (created if new) to a document. Backend to confirm. */
+export async function addTag(docId: string, name: string): Promise<void> {
+  await request(`/documents/${encodeURIComponent(docId)}/tags`, { method: "POST", body: JSON.stringify({ name }) });
 }
 
 export async function fetchStats(): Promise<Stats> {

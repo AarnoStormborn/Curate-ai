@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { addUrl, fetchJob } from "../api.js";
+import { SuggestedTags } from "./SuggestedTags.js";
 
 type S = { k: "idle" } | { k: "working" } | { k: "done"; documentId?: string } | { k: "error"; message: string };
 const POLL_MS = 1500;
@@ -53,6 +54,7 @@ export function AddLinkForm({ onAdded }: { onAdded?: () => void }) {
         {s.k === "done" && (<>Added. {s.documentId && <Link to={`/read/${s.documentId}`}>Open it</Link>}</>)}
         {s.k === "error" && <span style={{ color: "var(--red)" }}>{s.message}</span>}
       </small>
+      {s.k === "done" && s.documentId && <SuggestedTags docId={s.documentId} />}
     </div>
   );
 }

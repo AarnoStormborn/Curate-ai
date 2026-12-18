@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SearchResult } from "@curate-ai/shared";
 import { ApiError, saveToLibrary } from "../api.js";
+import { becauseText } from "../lib/useOptional.js";
 
 const fmtDate = (iso: string | null | undefined): string => {
   const d = iso ? new Date(iso) : null;
@@ -33,6 +34,14 @@ export function ResultItem({ result }: { result: SearchResult }) {
       <small>{[result.source, date].filter(Boolean).join(" · ")}</small>
       {result.snippet && <p>{result.snippet}</p>}
       <div className="meta">
+        {result.novelty && (
+          <span className={`tag${result.novelty.kind === "new" ? " new" : ""}`}
+            title={result.novelty.kind === "familiar"
+              ? becauseText(result.novelty.because, "Close to papers you have, like")
+              : result.novelty.because.length ? `Not close to anything you have. Nearest is “${result.novelty.because[0]!.title}”.` : "Not close to anything in your library."}>
+            {result.novelty.kind === "new" ? "New territory" : "Familiar"}
+          </span>
+        )}
         {result.tags.slice(0, 4).map((t) => <span key={t} className="tag">{t}</span>)}
         <span className="spacer" />
         {save === "error" && <small role="alert">{note}</small>}
