@@ -1,18 +1,38 @@
 import { useState } from "react";
 import { useParams } from "react-router";
-import type { ReaderInfo } from "@curate-ai/shared";
+import type { Annotation, AnnotationColor, ReaderInfo } from "@curate-ai/shared";
 import { fetchReader, setStatus } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
 import { useReadingProgress } from "../lib/progress.js";
 import { PdfViewer } from "../components/PdfViewer.js";
 import { TextView } from "../components/TextView.js";
 import { ErrorState, Loading } from "../components/States.js";
+import { NotesPanel } from "../components/NotesPanel.js";
+import { SelectionToolbar } from "../components/SelectionToolbar.js";
+import { useAnnotations } from "../lib/useAnnotations.js";
+import type { Pending } from "../lib/anchors.js";
 
 function Body({ info }: { info: ReaderInfo }) {
   const [pageCount, setPageCount] = useState<number>();
   const [percent, setPercent] = useState<number | null>(info.percent);
   const [status, setLocalStatus] = useState(info.status);
   const [statusErr, setStatusErr] = useState(false);
+  const notes = useAnnotations(info.document.id);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [pageNow, setPageNow] = useState<number | null>(null);
+  const [showNotes, setShowNotes] = useState(true);
+  const [focus, setFocus] = useState<{ id: string; tick: number } | null>(null);
+  const [commentOn, setCommentOn] = useState<string | null>(null);
+  const jump = (a: Annotation): void => setFocus({ id: a.id, tick: Date.now() });
+
+  const pick = async (color: AnnotationColor, comment: boolean): Promise<void> => {
+    if (!pending) return;
+    const anchor = pending.anchor;
+    setPending(null);
+    getSelection()?.removeAllRanges();
+    const a = await notes.add({ kind: "highlight", color, anchor });
+    if (a && comment) { setShowNotes(true); setCommentOn(a.id); }
+  };
   const prog = useReadingProgress(info.document.id, pageCount, (r) => setPercent(r.percent));
   const d = info.document;
 
@@ -30,18 +50,28 @@ function Body({ info }: { info: ReaderInfo }) {
   return (
     <>
       <h2 style={{ margin: "8px 0" }}>{d.title}</h2>
-      <small>{meta}</small>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <small>{meta}</small>
+        <button type="button" className="link" aria-pressed={!showNotes} onClick={() => setShowNotes((v) => !v)}>{showNotes ? "Hide notes" : "Show notes"}</button>
+      </div>
+      <div className={`reader${showNotes ? "" : " solo"}`}>
+      <div className="readerbody">
       {info.mode === "pdf" && info.pdfUrl && (
         <PdfViewer url={info.pdfUrl} sourceUrl={d.url} pagesRead={info.pagesRead} initial={info.lastPosition}
-          onPageVisible={prog.pageVisible} onPosition={prog.setPosition} onPageCount={setPageCount} />
+          onPageVisible={prog.pageVisible} onPosition={prog.setPosition} onPageCount={setPageCount}
+          onPage={setPageNow} annotations={notes.items} onSelect={setPending} focus={focus} />
       )}
-      {info.mode === "text" && <TextView text={info.text ?? ""} initial={info.lastPosition} onScroll={prog.setScroll} />}
+      {info.mode === "text" && <TextView text={info.text ?? ""} initial={info.lastPosition} onScroll={prog.setScroll} annotations={notes.items} onSelect={setPending} focus={focus} />}
       {info.mode === "external" && (
         <div className="state">
           <p>This one can't be shown here.</p>
           {d.url && <a className="btn primary" href={d.url} target="_blank" rel="noopener noreferrer">Open the source ↗</a>}
         </div>
       )}
+      </div>
+      {showNotes && <NotesPanel notes={notes} title={d.title} pageNow={info.mode === "pdf" ? pageNow : null} selectedId={focus?.id ?? null} focusId={commentOn} onJump={jump} />}
+      </div>
+      {pending && <SelectionToolbar pending={pending} onPick={(c, k) => void pick(c, k)} />}
       <div className="row" style={{ marginTop: 16, justifyContent: "space-between" }}>
         <small role="status">{statusErr ? "Couldn't update. Try again." : status === "finished" ? "Marked as read" : ""}</small>
         {status !== "finished" && <button type="button" className="linkbtn" onClick={() => void markRead()}>Mark as read</button>}

@@ -4,10 +4,12 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
+  Annotation as AnnotationSchema,
+  AnnotationList as AnnotationListSchema,
   LibraryList as LibraryListSchema,
   ProgressResult as ProgressResultSchema,
   ReaderInfo as ReaderInfoSchema,
@@ -103,6 +105,22 @@ export async function sendProgress(docId: string, beat: ProgressBeat, keepalive 
 
 export async function setStatus(docId: string, status: ReadingStatus): Promise<void> {
   await request(`/library/${encodeURIComponent(docId)}`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
+export async function fetchAnnotations(docId: string, signal?: AbortSignal): Promise<Annotation[]> {
+  return AnnotationListSchema.parse(await request(`/documents/${encodeURIComponent(docId)}/annotations`, { signal })).annotations;
+}
+
+export async function createAnnotation(input: AnnotationInput): Promise<Annotation> {
+  return AnnotationSchema.parse(await request("/annotations", { method: "POST", body: JSON.stringify(input) }));
+}
+
+export async function updateAnnotation(id: string, patch: { bodyMd?: string; color?: string }): Promise<Annotation> {
+  return AnnotationSchema.parse(await request(`/annotations/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }));
+}
+
+export async function deleteAnnotation(id: string): Promise<void> {
+  await request(`/annotations/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function fetchMe(): Promise<AuthMe> {

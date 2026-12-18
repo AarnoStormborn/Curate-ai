@@ -83,3 +83,24 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 2
 .pdf.dim .pg-pdf { filter: invert(0.9) hue-rotate(180deg); }
 .prose { font: 18px/1.75 var(--serif); max-width: 680px; margin: 24px auto 0; }
 .pages.small i { height: 6px; }
+
+.reader { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; margin-top: 8px; }
+.reader.solo { grid-template-columns: minmax(0, 1fr); }
+.notespanel { position: sticky; top: 16px; align-self: start; max-height: 90vh; overflow: auto; font-size: 14px; }
+.note { padding: 12px 0; border-bottom: 1px solid var(--border); scroll-margin: 16px; }
+.note.sel { box-shadow: -3px 0 0 var(--accent); padding-left: 10px; }
+.note .jump { display: block; width: 100%; text-align: left; border: 0; padding: 4px 0; font: italic 15px/1.5 var(--serif); }
+.note p { margin: 6px 0 0; } .note .reply { color: var(--muted); }
+.note input { padding: 5px 9px; }
+.link { border: 0; padding: 0; font-size: 12px; color: var(--muted); text-decoration: underline; background: none; }
+.newnote { margin-top: 16px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--mark); }
+.swatch.green, .dot.green { background: #3fa66a88; } .swatch.blue, .dot.blue { background: #4a86d888; } .swatch.pink, .dot.pink { background: #d8598f88; }
+.dot { width: 24px; height: 24px; padding: 0; border-radius: 50%; background: var(--mark); }
+.dot[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+.seltools { position: fixed; z-index: 5; display: flex; gap: 6px; align-items: center; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: 0 4px 14px #0002; }
+.hl { position: absolute; pointer-events: none; mix-blend-mode: multiply; z-index: 1; }
+.hl.yellow { background: #fbe36a99; } .hl.green { background: #3fa66a55; } .hl.blue { background: #4a86d855; } .hl.pink { background: #d8598f55; }
+.hl.flash, mark.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
+mark.c-green { background: color-mix(in srgb, #3fa66a 28%, transparent); } mark.c-blue { background: color-mix(in srgb, #4a86d8 28%, transparent); } mark.c-pink { background: color-mix(in srgb, #d8598f 28%, transparent); }
+@media (max-width: 900px) { .reader { grid-template-columns: minmax(0, 1fr); } .notespanel { position: static; max-height: none; } }

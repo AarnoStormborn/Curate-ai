@@ -254,3 +254,55 @@ export type ProgressBeat = z.infer<typeof ProgressBeat>;
 
 export const ProgressResult = z.object({ percent: z.number().nullable(), status: ReadingStatus });
 export type ProgressResult = z.infer<typeof ProgressResult>;
+
+// --- Notes (frontend M4). Shapes follow backend.md section 5. ---
+
+export const AnnotationColor = z.enum(["yellow", "green", "blue", "pink"]);
+export type AnnotationColor = z.infer<typeof AnnotationColor>;
+
+export const AnnotationAnchor = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("pdf"),
+    page: z.number().int().min(1),
+    quote: z.string(),
+    prefix: z.string().default(""),
+    suffix: z.string().default(""),
+    /** Normalised 0..1 to the page. Empty for a note pinned to a page without a selection. */
+    rects: z.array(z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })).default([]),
+  }),
+  z.object({
+    type: z.literal("text"),
+    quote: z.string(),
+    prefix: z.string().default(""),
+    suffix: z.string().default(""),
+    start: z.number().int().min(0),
+    end: z.number().int().min(0),
+  }),
+]);
+export type AnnotationAnchor = z.infer<typeof AnnotationAnchor>;
+
+export const Annotation = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  parentId: z.string().nullable().default(null),
+  kind: z.enum(["highlight", "note", "bookmark"]),
+  color: AnnotationColor.nullable().default(null),
+  bodyMd: z.string().default(""),
+  anchor: AnnotationAnchor.nullable().default(null),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type Annotation = z.infer<typeof Annotation>;
+
+export const AnnotationList = z.object({ annotations: z.array(Annotation) });
+export type AnnotationList = z.infer<typeof AnnotationList>;
+
+export const AnnotationInput = z.object({
+  documentId: z.string(),
+  kind: Annotation.shape.kind,
+  color: AnnotationColor.optional(),
+  bodyMd: z.string().max(20_000).optional(),
+  anchor: AnnotationAnchor.optional(),
+  parentId: z.string().optional(),
+});
+export type AnnotationInput = z.infer<typeof AnnotationInput>;

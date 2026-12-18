@@ -22,6 +22,7 @@ function mock(reader: unknown, status = 200): void {
     calls.push({ m: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const json = (b: unknown, s = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: s }));
     if (url.endsWith("/reader")) return json(reader, status);
+    if (url.endsWith("/annotations")) return json({ annotations: [] });
     if (url.endsWith("/progress")) return json({ percent: 50, status: "reading" });
     return json({}, 200);
   }));

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { ReadingPosition } from "@curate-ai/shared";
+import type { Annotation, ReadingPosition } from "@curate-ai/shared";
+import { pdfSelection, type Pending } from "../lib/anchors.js";
+import { HighlightLayer } from "./HighlightLayer.js";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { loadPdf, renderPage } from "../lib/pdf.js";
 import { PageStrip } from "./PageStrip.js";
@@ -14,9 +16,14 @@ interface Props {
   onPageVisible: (page: number, visible: boolean) => void;
   onPosition: (p: { page: number; offset: number }) => void;
   onPageCount: (n: number) => void;
+  onPage: (n: number) => void;
+  annotations: Annotation[];
+  onSelect: (p: Pending | null) => void;
+  /** Scroll to and flash this annotation; `tick` lets the same one be requested again. */
+  focus: { id: string; tick: number } | null;
 }
 
-export function PdfViewer({ url, sourceUrl, pagesRead, initial, onPageVisible, onPageCount, onPosition }: Props) {
+export function PdfViewer({ url, sourceUrl, pagesRead, initial, onPageVisible, onPageCount, onPosition, onPage, annotations, onSelect, focus }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [err, setErr] = useState(false);
@@ -24,8 +31,8 @@ export function PdfViewer({ url, sourceUrl, pagesRead, initial, onPageVisible, o
   const [zoom, setZoom] = useState(1);
   const [dim, setDim] = useState(false);
   const [baseSize, setBaseSize] = useState<{ w: number; h: number } | null>(null);
-  const cbs = useRef({ onPageVisible, onPosition });
-  cbs.current = { onPageVisible, onPosition };
+  const cbs = useRef({ onPageVisible, onPosition, onPage });
+  cbs.current = { onPageVisible, onPosition, onPage };
 
   useEffect(() => {
     let live = true;
@@ -63,6 +70,7 @@ export function PdfViewer({ url, sourceUrl, pagesRead, initial, onPageVisible, o
       cbs.current.onPageVisible(n, e.isIntersecting);
       if (e.isIntersecting) {
         setPage(n);
+        cbs.current.onPage(n);
         const box = e.target.getBoundingClientRect();
         const top = root.getBoundingClientRect().top;
         cbs.current.onPosition({ page: n, offset: Math.min(1, Math.max(0, (top - box.top) / box.height)) });
@@ -83,6 +91,20 @@ export function PdfViewer({ url, sourceUrl, pagesRead, initial, onPageVisible, o
       if (box) view.current.scrollTop = box.offsetTop - 14 + initial.offset * box.offsetHeight;
     }
   }, [doc, baseSize, initial]);
+
+  useEffect(() => {
+    if (!focus || !view.current) return;
+    const els = [...view.current.querySelectorAll<HTMLElement>(`.hl[data-id="${CSS.escape(focus.id)}"]`)];
+    const a = annotations.find((x) => x.id === focus.id);
+    if (els[0]) {
+      view.current.scrollTo({ top: (els[0].closest<HTMLElement>(".pg-pdf")?.offsetTop ?? 0) + els[0].offsetTop - 80, behavior: "smooth" });
+      els.forEach((e) => { e.classList.add("flash"); setTimeout(() => e.classList.remove("flash"), 1200); });
+    } else if (a?.anchor?.type === "pdf") {
+      const box = view.current.querySelector<HTMLElement>(`.pg-pdf[data-n="${a.anchor.page}"]`);
+      if (box) view.current.scrollTo({ top: box.offsetTop - 14, behavior: "smooth" });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
   const goPage = (n: number): void => {
     const box = view.current?.querySelector<HTMLElement>(`.pg-pdf[data-n="${n}"]`);
@@ -105,9 +127,12 @@ export function PdfViewer({ url, sourceUrl, pagesRead, initial, onPageVisible, o
         {sourceUrl && <a className="btn" href={sourceUrl} target="_blank" rel="noopener noreferrer">Source ↗</a>}
       </div>
       <PageStrip pageCount={n} pagesRead={pagesRead} current={page} />
-      <div ref={view} className={`pdf${dim ? " dim" : ""}`} tabIndex={0} aria-label="PDF of the paper">
+      <div ref={view} className={`pdf${dim ? " dim" : ""}`} tabIndex={0} aria-label="PDF of the paper"
+        onMouseUp={() => onSelect(pdfSelection(getSelection()))} onKeyUp={() => onSelect(pdfSelection(getSelection()))} onMouseDown={() => onSelect(null)}>
         {Array.from({ length: n }, (_, i) => (
-          <div key={i} className="pg-pdf" data-n={i + 1} style={{ width, height }} />
+          <div key={i} className="pg-pdf" data-n={i + 1} style={{ width, height }}>
+            <HighlightLayer page={i + 1} items={annotations} />
+          </div>
         ))}
       </div>
     </div>

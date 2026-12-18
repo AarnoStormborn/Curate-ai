@@ -20,7 +20,8 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, box: HTMLElem
   canvas.height = Math.floor(vp.height * dpr);
   box.style.setProperty("--scale-factor", String(scale));
   box.style.setProperty("--total-scale-factor", String(scale));
-  box.replaceChildren(canvas, text);
+  box.querySelectorAll(":scope > canvas, :scope > .textLayer").forEach((n) => n.remove());
+  box.prepend(canvas, text);
   await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
   await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render();
 }
