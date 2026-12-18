@@ -13,6 +13,7 @@ export function AppNav() {
           <NavLink to="/home">Desk</NavLink>
           <NavLink to="/search">Search</NavLink>
           <NavLink to="/graph">Graph</NavLink>
+          <NavLink to="/sources">Sources</NavLink>
           <button type="button" onClick={() => void logout()}>Sign out</button>
         </>
       ) : (

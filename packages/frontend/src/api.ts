@@ -4,7 +4,7 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
@@ -15,6 +15,8 @@ import {
   NextRecommendation as NextRecommendationSchema,
   NoteSearchResponse as NoteSearchResponseSchema,
   RelatedList as RelatedListSchema,
+  Source as SourceSchema,
+  SourceList as SourceListSchema,
   TagSuggestions as TagSuggestionsSchema,
   ProgressResult as ProgressResultSchema,
   ReaderInfo as ReaderInfoSchema,
@@ -159,6 +161,22 @@ export async function fetchGraph(signal?: AbortSignal): Promise<GraphResponse> {
 export async function createLink(from: string, to: string): Promise<GraphEdge> {
   await request("/links", { method: "POST", body: JSON.stringify({ fromType: "document", fromId: from, toType: "document", toId: to }) });
   return { source: from, target: to, type: "link", weight: 1 };
+}
+
+export async function fetchSources(signal?: AbortSignal): Promise<Source[]> {
+  return SourceListSchema.parse(await request("/sources", { signal })).sources;
+}
+
+export async function createSource(input: SourceInput): Promise<Source> {
+  return SourceSchema.parse(await request("/sources", { method: "POST", body: JSON.stringify(input) }));
+}
+
+export async function updateSource(id: string, input: SourceInput): Promise<Source> {
+  return SourceSchema.parse(await request(`/sources/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }));
+}
+
+export async function deleteSource(id: string): Promise<void> {
+  await request(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function fetchMe(): Promise<AuthMe> {

@@ -131,3 +131,11 @@ mark.c-green { background: color-mix(in srgb, #3fa66a 28%, transparent); } mark.
 .relrow { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .suggest { margin-top: 8px; } .chiplike { display: inline-flex; gap: 4px; align-items: center; }
 .scope { display: flex; gap: 6px; margin-top: 12px; }
+
+.sourcelist { list-style: none; padding: 0; margin: 16px 0 0; }
+.sourcerow h3 a:hover { text-decoration: underline; }
+.renewsoon { color: var(--red); }
+.sourceform { display: grid; gap: 12px; margin-top: 20px; padding: 18px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.sourceform label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 120px; }
+.sourceform label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+.sourceform label.check input { width: auto; }

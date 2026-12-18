@@ -373,3 +373,29 @@ export const NoteSearchResponse = z.object({
   })),
 });
 export type NoteSearchResponse = z.infer<typeof NoteSearchResponse>;
+
+// --- Paid sources (frontend). Follows backend.md section 9: track only, never store third-party logins. ---
+
+export const Source = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(120),
+  homepageUrl: z.string().nullable().default(null),
+  type: z.enum(["journal", "database", "newsletter", "other"]).default("other"),
+  isPaid: z.boolean().default(false),
+  accessVia: z.enum(["personal", "institution", "none"]).default("personal"),
+  /** Library proxy prefix (https). Used only in the browser to build links. */
+  proxyPrefix: z.string().nullable().default(null),
+  costAmount: z.number().nullable().default(null),
+  costCurrency: z.string().nullable().default(null),
+  billingPeriod: z.enum(["monthly", "yearly"]).nullable().default(null),
+  /** YYYY-MM-DD */
+  renewsOn: z.string().nullable().default(null),
+  notes: z.string().max(2000).default(""),
+});
+export type Source = z.infer<typeof Source>;
+
+export const SourceInput = Source.omit({ id: true });
+export type SourceInput = z.infer<typeof SourceInput>;
+
+export const SourceList = z.object({ sources: z.array(Source) });
+export type SourceList = z.infer<typeof SourceList>;
