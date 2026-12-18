@@ -82,11 +82,15 @@ export function createLocalFileStore(root: string): FileStore {
         }
       }
 
+      const out = createWriteStream(temp, { flags: "wx" });
       try {
-        await pipeline(guarded, createWriteStream(temp, { flags: "wx" }));
+        await pipeline(guarded, out);
         if (bytes === 0) throw new FileStoreError("bad_type", "That file is empty.");
         await rename(temp, dest);
       } catch (err) {
+        // The stream may still be opening the file; wait for it to close, or the file could appear after the delete.
+        out.destroy();
+        if (!out.closed) await new Promise<void>((done) => out.once("close", () => done()));
         await rm(temp, { force: true });
         throw err;
       }
