@@ -32,6 +32,12 @@ const EnvSchema = z.object({
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
   /** Most private documents one user may keep. */
   MAX_DOCS_PER_USER: z.coerce.number().int().min(1).default(500),
+  /** Where uploaded files live. Relative paths resolve against the backend package. */
+  FILES_DIR: z.string().default("./data/files"),
+  /** Largest single upload, in bytes (default 50 MB). */
+  MAX_FILE_BYTES: z.coerce.number().int().min(1).default(50 * 1024 * 1024),
+  /** Total upload storage one user may use, in bytes (default 250 MB). */
+  USER_FILE_QUOTA_BYTES: z.coerce.number().int().min(0).default(250 * 1024 * 1024),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   /** Enables POST /api/auth/dev-login. Refused unless the server is bound to a loopback address. */
   AUTH_DEV: z.enum(["true", "false"]).default("false"),
@@ -73,5 +79,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     DATABASE_PATH:
       parsed.DATABASE_PATH === ":memory:" ? ":memory:" : toAbsolute(root, parsed.DATABASE_PATH),
     HF_CACHE: toAbsolute(root, parsed.HF_CACHE),
+    FILES_DIR: toAbsolute(root, parsed.FILES_DIR),
   };
 }

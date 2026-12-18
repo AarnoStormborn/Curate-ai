@@ -184,11 +184,64 @@ CREATE INDEX idx_jobs_user ON jobs(user_id, status);
 `;
 }
 
+/** Uploaded files, the personal library with reading progress, and daily reading time. */
+export function readingSql(): string {
+  return `
+CREATE TABLE files (
+  id            TEXT PRIMARY KEY,
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document_id   TEXT REFERENCES documents(id) ON DELETE CASCADE,
+  sha256        TEXT NOT NULL,
+  bytes         INTEGER NOT NULL,
+  mime          TEXT NOT NULL,
+  original_name TEXT,
+  storage_key   TEXT NOT NULL UNIQUE,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_files_user ON files(user_id);
+CREATE INDEX idx_files_document ON files(document_id);
+
+CREATE TABLE library_items (
+  id            TEXT PRIMARY KEY,
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document_id   TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  saved_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  status        TEXT NOT NULL DEFAULT 'unread' CHECK (status IN ('unread','reading','finished')),
+  status_manual INTEGER NOT NULL DEFAULT 0,
+  percent       INTEGER,
+  last_position TEXT,
+  pages_read    TEXT NOT NULL DEFAULT '[]',
+  page_count    INTEGER,
+  seconds_read  INTEGER NOT NULL DEFAULT 0,
+  started_at    TEXT,
+  finished_at   TEXT,
+  last_read_at  TEXT,
+  UNIQUE (user_id, document_id)
+);
+CREATE INDEX idx_library_user_status ON library_items(user_id, status);
+
+CREATE TABLE reading_days (
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date         TEXT NOT NULL,
+  seconds_read INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, date)
+);
+
+CREATE TABLE progress_events (
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id   TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (user_id, event_id)
+);
+`;
+}
+
 const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
   { version: 3, sql: ownershipSql, foreignKeysOff: true },
   { version: 4, sql: () => sourcesAndJobsSql() },
+  { version: 5, sql: () => readingSql() },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */
