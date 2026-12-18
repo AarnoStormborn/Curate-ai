@@ -10,6 +10,9 @@ import { statsRoutes } from "./routes/stats.js";
 import { searchRoutes } from "./routes/search.js";
 import { documentRoutes } from "./routes/documents.js";
 import { ingestRoutes } from "./routes/ingest.js";
+import { registerAuth } from "./auth/plugin.js";
+import { authRoutes } from "./auth/routes.js";
+import { createGoogleClient, type GoogleClient } from "./auth/google.js";
 
 export interface AppDeps {
   db: Database.Database;
@@ -18,6 +21,8 @@ export interface AppDeps {
   ingest: IngestService;
   config: Config;
   logger?: boolean;
+  /** Override the Google client (tests). */
+  google?: GoogleClient;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -28,6 +33,19 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(cors, {
     origin: deps.config.FRONTEND_ORIGIN.split(",").map((s) => s.trim()),
   });
+
+  registerAuth(app, { db: deps.db, config: deps.config });
+  const google =
+    deps.google ??
+    createGoogleClient({
+      clientId: deps.config.GOOGLE_CLIENT_ID,
+      clientSecret: deps.config.GOOGLE_CLIENT_SECRET,
+      redirectUri: deps.config.PUBLIC_URL.replace(/\/+$/, "") + "/api/auth/google/callback",
+    });
+  // The passwordless dev sign-in is only ever available on a loopback-bound server.
+  const loopback = ["127.0.0.1", "::1", "localhost"].includes(deps.config.HOST);
+  const devLogin = deps.config.AUTH_DEV === "true" && loopback;
+  void app.register(authRoutes, { db: deps.db, config: deps.config, google, devLogin });
 
   void app.register(healthRoutes);
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });

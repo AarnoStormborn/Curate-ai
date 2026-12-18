@@ -3,6 +3,7 @@ import { DocumentInput } from "@curate-ai/shared";
 import type Database from "better-sqlite3";
 import type { Embedder } from "../embeddings/types.js";
 import { ZodValidationError } from "../app.js";
+import { requireAdmin } from "../auth/plugin.js";
 import { indexDocument } from "../retrieval/indexer.js";
 import { deleteDocument, getDocumentById, getDocumentChunks, listDocuments } from "../db/repo.js";
 
@@ -29,7 +30,7 @@ export function documentRoutes(app: FastifyInstance, opts: DocumentOptions): voi
     return { document: doc, chunks: getDocumentChunks(opts.db, id) };
   });
 
-  app.post("/api/documents", async (req, reply) => {
+  app.post("/api/documents", { preHandler: requireAdmin }, async (req, reply) => {
     const parsed = DocumentInput.safeParse(req.body);
     if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
     const result = await indexDocument(opts.db, opts.embedder, parsed.data);
@@ -41,7 +42,7 @@ export function documentRoutes(app: FastifyInstance, opts: DocumentOptions): voi
     return { documentId: result.documentId, chunkCount: result.chunkCount };
   });
 
-  app.delete("/api/documents/:id", async (req, reply) => {
+  app.delete("/api/documents/:id", { preHandler: requireAdmin }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const ok = deleteDocument(opts.db, id);
     if (!ok) {

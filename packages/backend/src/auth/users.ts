@@ -1,0 +1,71 @@
+import { randomUUID } from "node:crypto";
+import type Database from "better-sqlite3";
+
+export interface Profile {
+  provider: string;
+  subject: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export const parseEmails = (list: string): string[] =>
+  list.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+export const isAdminEmail = (email: string, adminEmails: string): boolean =>
+  parseEmails(adminEmails).includes(email.toLowerCase());
+
+/**
+ * Find the user for a verified identity, or create one. Accounts are matched on
+ * (provider, subject) only, never on email, so a changed or reused email cannot take over an account.
+ * When an allowlist is set, only those emails may create a new account (existing users are unaffected).
+ */
+export function findOrCreateUser(
+  db: Database.Database,
+  profile: Profile,
+  signupAllowlist: string,
+): { userId: string; created: boolean } | { denied: true } {
+  const found = db
+    .prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?")
+    .get(profile.provider, profile.subject) as { user_id: string } | undefined;
+  if (found) {
+    db.prepare("UPDATE users SET email = ?, name = ?, avatar_url = ? WHERE id = ?").run(
+      profile.email,
+      profile.name,
+      profile.avatarUrl,
+      found.user_id,
+    );
+    return { userId: found.user_id, created: false };
+  }
+  const allowed = parseEmails(signupAllowlist);
+  if (allowed.length > 0 && !allowed.includes(profile.email.toLowerCase())) return { denied: true };
+
+  const userId = randomUUID();
+  db.transaction(() => {
+    db.prepare("INSERT INTO users (id, email, name, avatar_url) VALUES (?, ?, ?, ?)").run(
+      userId,
+      profile.email,
+      profile.name,
+      profile.avatarUrl,
+    );
+    db.prepare("INSERT INTO identities (user_id, provider, subject) VALUES (?, ?, ?)").run(
+      userId,
+      profile.provider,
+      profile.subject,
+    );
+  })();
+  return { userId, created: true };
+}
+
+/** Delete an account. Sessions and identities go with it (and, later, everything the user owns). */
+export function deleteUser(db: Database.Database, userId: string): void {
+  db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+}
+
+/** Everything we hold about a user. Grows as per-user tables are added. */
+export function exportUser(db: Database.Database, userId: string): Record<string, unknown> {
+  const user = db.prepare("SELECT id, email, name, avatar_url, created_at FROM users WHERE id = ?").get(userId);
+  const identities = db.prepare("SELECT provider FROM identities WHERE user_id = ?").all(userId);
+  const sessions = db.prepare("SELECT created_at, expires_at FROM sessions WHERE user_id = ?").all(userId);
+  return { user, identities, sessions };
+}

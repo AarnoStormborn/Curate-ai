@@ -19,6 +19,19 @@ const EnvSchema = z.object({
   /** Seed the bundled corpus automatically when the index is empty (set false to disable). */
   AUTO_SEED: z.enum(["true", "false"]).default("true"),
 
+  // Accounts and sign-in.
+  /** Public origin users reach the app at (the OAuth redirect is PUBLIC_URL + /api/auth/google/callback). */
+  PUBLIC_URL: z.string().default("http://localhost:5173"),
+  GOOGLE_CLIENT_ID: z.string().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().default(""),
+  /** Comma-separated emails that are admins (only honoured for verified emails). */
+  ADMIN_EMAILS: z.string().default(""),
+  /** Comma-separated emails allowed to create an account. Empty = open sign-up. */
+  SIGNUP_ALLOWLIST: z.string().default(""),
+  SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** Enables POST /api/auth/dev-login. Refused unless the server is bound to a loopback address. */
+  AUTH_DEV: z.enum(["true", "false"]).default("false"),
+
   // LLM reranking (pi SDK agent stage).
   RERANK_PROVIDER: z.string().default("opencode-go"),
   RERANK_MODEL: z.string().default("deepseek-v4-flash"),
