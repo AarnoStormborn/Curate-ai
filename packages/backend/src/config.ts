@@ -28,6 +28,10 @@ const EnvSchema = z.object({
   ADMIN_EMAILS: z.string().default(""),
   /** Comma-separated emails allowed to create an account. Empty = open sign-up. */
   SIGNUP_ALLOWLIST: z.string().default(""),
+  /** Set true when running behind a reverse proxy, so rate limits see the real client IP. */
+  TRUST_PROXY: z.enum(["true", "false"]).default("false"),
+  /** Most private documents one user may keep. */
+  MAX_DOCS_PER_USER: z.coerce.number().int().min(1).default(500),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   /** Enables POST /api/auth/dev-login. Refused unless the server is bound to a loopback address. */
   AUTH_DEV: z.enum(["true", "false"]).default("false"),

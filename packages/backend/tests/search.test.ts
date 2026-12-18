@@ -5,14 +5,33 @@ import { vectorSearch } from "../src/retrieval/vector.js";
 import { createSearchService } from "../src/retrieval/search.js";
 
 describe("toFtsQuery", () => {
-  it("quotes and ANDs tokens", () => {
-    expect(toFtsQuery("hybrid search")).toBe('"hybrid" "search"');
+  it("quotes tokens and ORs them", () => {
+    expect(toFtsQuery("hybrid search")).toBe('"hybrid" OR "search"');
   });
   it("strips FTS operators", () => {
-    expect(toFtsQuery('NOT "vector" OR')).toBe('"not" "vector" "or"');
+    expect(toFtsQuery('NOT "vector" OR')).toBe('"vector"');
+  });
+  it("drops stopwords from natural questions", () => {
+    expect(toFtsQuery("How do I split documents into chunks for RAG?")).toBe('"split" OR "documents" OR "chunks" OR "rag"');
+  });
+  it("keeps a query that is only stopwords", () => {
+    expect(toFtsQuery("to be or not to be")).toBe('"to" OR "be" OR "or" OR "not"');
+  });
+  it("caps the number of terms", () => {
+    const q = Array.from({ length: 40 }, (_, i) => `term${i}`).join(" ");
+    expect(toFtsQuery(q)!.split(" OR ")).toHaveLength(12);
   });
   it("returns null for empty", () => {
     expect(toFtsQuery("   ")).toBeNull();
+  });
+});
+
+describe("natural-language BM25", () => {
+  it("finds documents for a question that no single document fully matches", async () => {
+    const db = createTestDb();
+    await seedSampleDocs(db, new MockEmbedder());
+    const hits = bm25Search(db, "How should I split my documents into chunks before embedding them?", 10);
+    expect(hits[0]?.title).toContain("Chunking");
   });
 });
 

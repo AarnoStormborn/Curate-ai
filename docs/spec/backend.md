@@ -37,7 +37,10 @@ Keep a single deployable: Fastify + TypeScript + SQLite (FTS5, sqlite-vec) + loc
 - Visibility rule, implemented once: `owner_id IS NULL OR owner_id = :viewer`. Apply it to FTS, vector, lists, detail, files, graph and LLM candidates.
 - sqlite-vec picks the top k before joins filter. Give `chunks_vec` a partition key `scope` (`public` or user id), query both scopes and merge.
 - All other user tables carry `user_id`. Another user's resource returns `404`.
-- Required test: two users, every endpoint, no leakage.
+- Required test: two users, every endpoint, no leakage. Built: `tests/isolation.test.ts` covers search in all three modes, list, detail, delete, stats, duplicate URLs, account deletion and export, plus a vector-starvation case.
+- As built: `chunks_vec` has partition key `scope`; a search queries `public` plus the viewer's id and merges. BM25 applies the rule in the same SQL as the match, so a limit can never be consumed by other users' rows. `/api/stats` counts the public corpus only.
+- Everything a user adds through `POST /api/documents` is private and stored as `manual`, whatever it claims. Admins add public content only through `/api/ingest`. A user may keep `MAX_DOCS_PER_USER` (500) private documents.
+- Deleting an account deletes its documents through the repository, because FTS and vector rows are not covered by foreign-key cascades.
 
 ## 4. Data model
 
@@ -63,7 +66,7 @@ Ids are UUID text; times are ISO 8601 UTC; `*` marks a unique constraint. Delete
 | `similar_edges` | user_id, document_a, document_b, score |
 | `jobs`, `usage_counters`, `ingest_runs` | background work, quotas, existing audit |
 
-Migration v2 rebuilds `documents` (the `source_type` CHECK and global `url UNIQUE` must go), maps existing rows to public, and reindexes both indexes. Add only forward migrations.
+Migration numbering as built: v1 retrieval schema, v2 accounts (`users`, `identities`, `sessions`), v3 ownership (below). The v3 migration rebuilds `documents` (the `source_type` CHECK and global `url UNIQUE` must go), maps existing rows to public, and reindexes both indexes. Add only forward migrations.
 
 **Phase 2 readiness:** annotations have stable ids and Markdown bodies; `links` and `taggings` are polymorphic, so a future `kb_pages` type attaches without changing existing tables.
 
@@ -154,6 +157,10 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 4. **Notes:** annotations, tags, collections, note search.
 5. **Graph and workbench:** edges, graph and dashboard endpoints.
 6. **Launch:** quotas, rate limits, export and account deletion, backups (SQLite plus files), privacy notice.
+
+**Built so far in milestone 1:** auth and sessions, ownership and the visibility rule (migration v3), locked write routes, BM25 fix, and rate limits on sign-in (20/min per IP), search (120/min) and document writes (30/min). Set `TRUST_PROXY=true` behind a reverse proxy so limits see client IPs. Rate limits are in memory per process, fine for the single-instance deployment this spec assumes.
+
+**BM25 fix, as built:** queries drop stopwords and OR the remaining terms (at most 12) instead of AND-ing every word. On the bundled gold set BM25-only recall@10 went from 0.481 to 1.000 and MRR from 0.481 to 0.972; hybrid MRR 0.975 to 0.981. The set is small (27 queries), so re-check on real data.
 
 ## 12. Open decisions
 

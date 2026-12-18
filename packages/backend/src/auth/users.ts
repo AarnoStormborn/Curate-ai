@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
+import { deleteOwnedDocuments } from "../db/repo.js";
 
 export interface Profile {
   provider: string;
@@ -57,9 +58,15 @@ export function findOrCreateUser(
   return { userId, created: true };
 }
 
-/** Delete an account. Sessions and identities go with it (and, later, everything the user owns). */
+/**
+ * Delete an account and everything it owns. Documents go first, through the repository, because
+ * their rows in the FTS and vector indexes are not covered by foreign-key cascades.
+ */
 export function deleteUser(db: Database.Database, userId: string): void {
-  db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  db.transaction(() => {
+    deleteOwnedDocuments(db, userId);
+    db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  })();
 }
 
 /** Everything we hold about a user. Grows as per-user tables are added. */
@@ -67,5 +74,8 @@ export function exportUser(db: Database.Database, userId: string): Record<string
   const user = db.prepare("SELECT id, email, name, avatar_url, created_at FROM users WHERE id = ?").get(userId);
   const identities = db.prepare("SELECT provider FROM identities WHERE user_id = ?").all(userId);
   const sessions = db.prepare("SELECT created_at, expires_at FROM sessions WHERE user_id = ?").all(userId);
-  return { user, identities, sessions };
+  const documents = db
+    .prepare("SELECT id, title, url, source, summary, content, tags, created_at FROM documents WHERE owner_id = ?")
+    .all(userId);
+  return { user, identities, sessions, documents };
 }

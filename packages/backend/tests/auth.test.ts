@@ -244,18 +244,24 @@ describe("write routes are locked", () => {
     expect((await app.inject({ method: "POST", url: "/api/ingest", payload: { mode: "seed" } })).statusCode).toBe(401);
   });
 
-  it("ordinary users get 403", async () => {
+  it("ordinary users cannot ingest into the shared corpus", async () => {
     const { app, db } = await build();
     const cookie = signInCookie(db, "someone@example.com");
-    expect((await app.inject({ method: "POST", url: "/api/documents", payload: doc, headers: { cookie } })).statusCode).toBe(403);
     expect((await app.inject({ method: "POST", url: "/api/ingest", payload: { mode: "seed" }, headers: { cookie } })).statusCode).toBe(403);
   });
 
-  it("admins can write", async () => {
-    const { app, db } = await build({ ADMIN_EMAILS: "boss@example.com" });
-    const cookie = signInCookie(db, "boss@example.com");
+  it("signed-in users can add their own (private) documents", async () => {
+    const { app, db } = await build();
+    const cookie = signInCookie(db, "someone@example.com");
     const res = await app.inject({ method: "POST", url: "/api/documents", payload: doc, headers: { cookie } });
     expect(res.statusCode).toBe(201);
+  });
+
+  it("admins can ingest", async () => {
+    const { app, db } = await build({ ADMIN_EMAILS: "boss@example.com" });
+    const cookie = signInCookie(db, "boss@example.com");
+    const res = await app.inject({ method: "POST", url: "/api/ingest", payload: { mode: "seed" }, headers: { cookie } });
+    expect(res.statusCode).toBe(202);
   });
 
   it("search and reads stay public", async () => {

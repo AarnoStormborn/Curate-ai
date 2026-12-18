@@ -36,15 +36,26 @@ function rowToDocument(row: DocumentRow): Document {
   };
 }
 
-export function insertDocument(db: Database.Database, input: DocumentInput): { id: string; rowid: number } {
+/** Scope value in `chunks_vec` for a document: 'public' or the owner's user id. */
+export const vecScope = (ownerId: string | null): string => ownerId ?? "public";
+
+/** SQL fragment for the visibility rule; bind the viewer id (or null) once. */
+export const VISIBLE = "(owner_id IS NULL OR owner_id = ?)";
+
+export function insertDocument(
+  db: Database.Database,
+  input: DocumentInput,
+  ownerId: string | null = null,
+): { id: string; rowid: number } {
   const id = randomUUID();
   const info = db
     .prepare(
-      `INSERT INTO documents (id, title, url, source, source_type, summary, content, tags, metadata, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO documents (id, owner_id, title, url, source, source_type, summary, content, tags, metadata, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
+      ownerId,
       input.title,
       input.url ?? null,
       input.source,
@@ -58,21 +69,44 @@ export function insertDocument(db: Database.Database, input: DocumentInput): { i
   return { id, rowid: Number(info.lastInsertRowid) };
 }
 
-export function getDocumentById(db: Database.Database, id: string): Document | null {
-  const row = db.prepare("SELECT * FROM documents WHERE id = ?").get(id) as DocumentRow | undefined;
+/** A document the viewer may see (public, or their own). Anything else is null, as if absent. */
+export function getDocumentById(db: Database.Database, id: string, viewerId: string | null): Document | null {
+  const row = db.prepare(`SELECT * FROM documents WHERE id = ? AND ${VISIBLE}`).get(id, viewerId) as
+    | DocumentRow
+    | undefined;
   return row ? rowToDocument(row) : null;
 }
 
-export function getDocumentByUrl(db: Database.Database, url: string): Document | null {
-  const row = db.prepare("SELECT * FROM documents WHERE url = ?").get(url) as DocumentRow | undefined;
+/** Look up by URL within one owner's documents (null = the public corpus). */
+export function getDocumentByUrl(db: Database.Database, url: string, ownerId: string | null = null): Document | null {
+  const row = db
+    .prepare("SELECT * FROM documents WHERE url = ? AND coalesce(owner_id, '') = coalesce(?, '')")
+    .get(url, ownerId) as DocumentRow | undefined;
   return row ? rowToDocument(row) : null;
 }
 
-export function listDocuments(db: Database.Database, limit: number, offset: number): Document[] {
+export function listDocuments(db: Database.Database, limit: number, offset: number, viewerId: string | null): Document[] {
   const rows = db
-    .prepare("SELECT * FROM documents ORDER BY created_at DESC LIMIT ? OFFSET ?")
-    .all(limit, offset) as DocumentRow[];
+    .prepare(`SELECT * FROM documents WHERE ${VISIBLE} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .all(viewerId, limit, offset) as DocumentRow[];
   return rows.map(rowToDocument);
+}
+
+/** Who owns a document: null = public, undefined = no such document. */
+export function getDocumentOwner(db: Database.Database, id: string): string | null | undefined {
+  const row = db.prepare("SELECT owner_id FROM documents WHERE id = ?").get(id) as { owner_id: string | null } | undefined;
+  return row ? row.owner_id : undefined;
+}
+
+export function countOwnedDocuments(db: Database.Database, ownerId: string): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM documents WHERE owner_id = ?").get(ownerId) as { n: number }).n;
+}
+
+/** Delete every document a user owns, including their index rows (FTS and vectors do not cascade). */
+export function deleteOwnedDocuments(db: Database.Database, ownerId: string): number {
+  const ids = (db.prepare("SELECT id FROM documents WHERE owner_id = ?").all(ownerId) as Array<{ id: string }>).map((r) => r.id);
+  for (const id of ids) deleteDocument(db, id);
+  return ids.length;
 }
 
 export function deleteDocument(db: Database.Database, id: string): boolean {
@@ -114,12 +148,13 @@ export function insertChunks(
 export function insertVectorRows(
   db: Database.Database,
   rows: Array<{ rowid: number; embedding: Float32Array }>,
+  scope = "public",
 ): void {
-  const stmt = db.prepare("INSERT INTO chunks_vec (rowid, embedding) VALUES (?, ?)");
+  const stmt = db.prepare("INSERT INTO chunks_vec (rowid, scope, embedding) VALUES (?, ?, ?)");
   const tx = db.transaction(() => {
     // sqlite-vec requires integer rowids; better-sqlite3 binds JS numbers as REAL,
     // so pass BigInt explicitly.
-    for (const r of rows) stmt.run(BigInt(r.rowid), r.embedding);
+    for (const r of rows) stmt.run(BigInt(r.rowid), scope, r.embedding);
   });
   tx();
 }
@@ -159,17 +194,24 @@ export function getDocumentChunks(db: Database.Database, documentId: string): Ar
 // Stats
 // ============================================================================
 
+/** Counts describe the public corpus only, so they never reveal anything about private libraries. */
 export function countDocuments(db: Database.Database): number {
-  return (db.prepare("SELECT COUNT(*) AS n FROM documents").get() as { n: number }).n;
+  return (db.prepare("SELECT COUNT(*) AS n FROM documents WHERE owner_id IS NULL").get() as { n: number }).n;
 }
 
 export function countChunks(db: Database.Database): number {
-  return (db.prepare("SELECT COUNT(*) AS n FROM document_chunks").get() as { n: number }).n;
+  return (
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM document_chunks c JOIN documents d ON d.id = c.document_id WHERE d.owner_id IS NULL",
+      )
+      .get() as { n: number }
+  ).n;
 }
 
 export function sourceCounts(db: Database.Database): Record<string, number> {
   const rows = db
-    .prepare("SELECT source_type, COUNT(*) AS n FROM documents GROUP BY source_type")
+    .prepare("SELECT source_type, COUNT(*) AS n FROM documents WHERE owner_id IS NULL GROUP BY source_type")
     .all() as Array<{ source_type: string; n: number }>;
   const out: Record<string, number> = {};
   for (const r of rows) out[r.source_type] = r.n;

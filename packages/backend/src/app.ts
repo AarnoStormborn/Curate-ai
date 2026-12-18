@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
 import type Database from "better-sqlite3";
 import type { Config } from "./config.js";
 import type { Embedder } from "./embeddings/types.js";
@@ -28,7 +29,11 @@ export interface AppDeps {
 export function buildApp(deps: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: deps.logger ?? { level: deps.config.LOG_LEVEL },
+    trustProxy: deps.config.TRUST_PROXY === "true",
   });
+
+  // Limits apply only where a route opts in with `config.rateLimit` (auth, search, document writes).
+  void app.register(rateLimit, { global: false });
 
   void app.register(cors, {
     origin: deps.config.FRONTEND_ORIGIN.split(",").map((s) => s.trim()),
@@ -50,12 +55,18 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(healthRoutes);
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });
   void app.register(searchRoutes, { search: deps.search });
-  void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder });
+  void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config });
   void app.register(ingestRoutes, { ingest: deps.ingest });
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ZodValidationError) {
       void reply.code(400).send({ error: "validation_error", details: err.details });
+      return;
+    }
+    // Client errors raised by Fastify or plugins (bad JSON, rate limit, ...) keep their status.
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) {
+      void reply.code(status).send({ error: status === 429 ? "rate_limited" : "bad_request", message: (err as Error).message });
       return;
     }
     app.log.error(err, "unhandled error");

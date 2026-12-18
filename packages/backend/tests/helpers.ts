@@ -137,6 +137,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     SIGNUP_ALLOWLIST: "",
     SESSION_DAYS: 30,
     AUTH_DEV: "false",
+    TRUST_PROXY: "false",
+    MAX_DOCS_PER_USER: 500,
     ...overrides,
   };
 }
