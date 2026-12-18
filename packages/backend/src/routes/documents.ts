@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
-import { DocumentInput } from "@curate-ai/shared";
+import { DocumentInput, UrlImportRequest } from "@curate-ai/shared";
 import type Database from "better-sqlite3";
 import type { Config } from "../config.js";
 import type { Embedder } from "../embeddings/types.js";
 import { ZodValidationError } from "../app.js";
 import { requireUser } from "../auth/plugin.js";
 import { indexDocument } from "../retrieval/indexer.js";
+import type { JobRunner } from "../services/jobs.js";
 import {
   countOwnedDocuments,
   deleteDocument,
@@ -19,7 +20,11 @@ interface DocumentOptions {
   db: Database.Database;
   embedder: Embedder;
   config: Config;
+  jobs: JobRunner;
 }
+
+/** Imports fetch from the network, so each user may have only a few running at once. */
+const MAX_ACTIVE_IMPORTS = 5;
 
 const WRITE_LIMIT = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
 
@@ -59,6 +64,20 @@ export function documentRoutes(app: FastifyInstance, opts: DocumentOptions): voi
     }
     void reply.code(201);
     return { documentId: result.documentId, chunkCount: result.chunkCount };
+  });
+
+  // Add a link. The fetch and indexing run as a background job; poll GET /api/jobs/:id.
+  app.post("/api/documents/url", { preHandler: requireUser, ...WRITE_LIMIT }, async (req, reply) => {
+    const parsed = UrlImportRequest.safeParse(req.body);
+    if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
+    const userId = req.user!.id;
+    if (opts.jobs.countActive(userId) >= MAX_ACTIVE_IMPORTS) {
+      void reply.code(429).send({ error: "too_many_imports", limit: MAX_ACTIVE_IMPORTS });
+      return;
+    }
+    const jobId = opts.jobs.enqueue("import-url", userId, parsed.data);
+    void reply.code(202);
+    return { jobId };
   });
 
   // Owners delete their own documents. Only admins can delete public ones.

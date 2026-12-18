@@ -46,16 +46,18 @@ export function insertDocument(
   db: Database.Database,
   input: DocumentInput,
   ownerId: string | null = null,
+  sourceId: string | null = null,
 ): { id: string; rowid: number } {
   const id = randomUUID();
   const info = db
     .prepare(
-      `INSERT INTO documents (id, owner_id, title, url, source, source_type, summary, content, tags, metadata, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO documents (id, owner_id, source_id, title, url, source, source_type, summary, content, tags, metadata, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
       ownerId,
+      sourceId,
       input.title,
       input.url ?? null,
       input.source,

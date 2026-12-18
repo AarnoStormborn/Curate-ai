@@ -77,5 +77,8 @@ export function exportUser(db: Database.Database, userId: string): Record<string
   const documents = db
     .prepare("SELECT id, title, url, source, summary, content, tags, created_at FROM documents WHERE owner_id = ?")
     .all(userId);
-  return { user, identities, sessions, documents };
+  const sources = db
+    .prepare("SELECT name, homepage_url, type, is_paid, access_via, cost_amount, cost_currency, billing_period, renews_on, notes FROM sources WHERE user_id = ?")
+    .all(userId);
+  return { user, identities, sessions, documents, sources };
 }

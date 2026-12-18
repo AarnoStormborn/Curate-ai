@@ -24,6 +24,7 @@ export async function indexDocument(
   embedder: Embedder,
   input: DocumentInput,
   ownerId: string | null = null,
+  sourceId: string | null = null,
 ): Promise<IndexResult> {
   if (input.url) {
     // Duplicates are per owner: another user's copy of the same URL is invisible to this one.
@@ -31,7 +32,7 @@ export async function indexDocument(
     if (existing) return { documentId: existing.id, chunkCount: 0, skipped: true };
   }
 
-  const { id, rowid } = insertDocument(db, input, ownerId);
+  const { id, rowid } = insertDocument(db, input, ownerId, sourceId);
   const chunks = chunkText(input.content).map((content, index) => ({ index, content }));
   const chunkIds = insertChunks(db, id, chunks);
   const embeddings = await embedder.embed(chunks.map((c) => c.content));
