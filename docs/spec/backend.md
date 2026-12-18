@@ -140,6 +140,13 @@ Removing from library keeps annotations. Deleting a private document removes its
 - **Library.** Migration v5: `files`, `library_items`, `reading_days`, `progress_events`. `GET/PUT/PATCH/DELETE /api/library...`, `POST /api/library/:id/progress` (heartbeat) and `/reset`. Percent never decreases; first event moves unread to reading; 90% finishes; a manual status sticks; link-only items have no percent; time counts once per `eventId`.
 - Deleting a document or an account removes the file blobs after the rows.
 
+### As built: milestone 4 (notes), first slice
+
+- **Annotations** (migration v6): `highlight` (anchor required, text optional), `note` (text required, anchor optional), `bookmark` (anchor, no text), and one level of replies (`parentId`, a note with no anchor under a highlight or note on the same document). Deleting a parent deletes its replies. Kind and anchor never change; text and colour can.
+- **Endpoints:** `GET /api/documents/:id/annotations` (ordered by page, replies under their parent), `GET /api/annotations?q=&documentId=&kind=&limit=&offset=` (ranked full-text search over note text and highlighted quotes, or newest first), `POST/GET/PATCH/DELETE /api/annotations[/:id]`.
+- **Privacy:** every query is scoped to the author; other people's annotations are 404. Annotating needs a document you can see. The search index (`annotations_fts`, stemmed) is kept in step by SQL triggers, so edits, deletes, cascades from document or account deletion, and removal never leave stale entries. Included in the data export. Limit 5,000 per user, 120 writes/min.
+- **Still to do in milestone 4:** tags, collections, links between documents, and tag filters on note search.
+
 
 ## 8. PDFs and licensing
 

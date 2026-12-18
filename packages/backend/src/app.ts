@@ -17,6 +17,7 @@ import { createGoogleClient, type GoogleClient } from "./auth/google.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { fileRoutes } from "./routes/files.js";
 import { readingRoutes } from "./routes/reading.js";
+import { annotationRoutes } from "./routes/annotations.js";
 import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
 import { createSafeFetch, type SafeFetch } from "./net/safe-fetch.js";
@@ -93,6 +94,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, jobs, files });
   void app.register(fileRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, files });
   void app.register(readingRoutes, { db: deps.db });
+  void app.register(annotationRoutes, { db: deps.db });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });
   void app.register(ingestRoutes, { ingest: deps.ingest });
