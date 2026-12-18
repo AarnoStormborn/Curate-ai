@@ -5,6 +5,7 @@ import { Shell } from "./views/Shell.js";
 import { Landing } from "./views/Landing.js";
 import { Login } from "./views/Login.js";
 import Search from "./views/Search.js";
+import { Desk } from "./views/Desk.js";
 import { Placeholder } from "./views/Placeholder.js";
 import { Empty } from "./components/States.js";
 
@@ -17,7 +18,7 @@ export const routes: RouteObject[] = [
       {
         Component: RequireAuth,
         children: [
-          { path: "home", element: <Placeholder title="Your desk" /> },
+          { path: "home", Component: Desk },
           { path: "search", Component: Search },
           { path: "read/:docId", element: <Placeholder title="Reader" /> },
           { path: "graph", element: <Placeholder title="Your reading graph" /> },

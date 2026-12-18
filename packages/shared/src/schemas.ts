@@ -161,3 +161,54 @@ export const AuthMe = z.object({
   providers: z.object({ google: z.boolean(), dev: z.boolean() }),
 });
 export type AuthMe = z.infer<typeof AuthMe>;
+
+// --- Desk (frontend M2). Field names follow docs/spec/backend.md sections 5-6; shape of /workbench is proposed by the frontend, backend to confirm. ---
+
+export const ReadingStatus = z.enum(["unread", "reading", "finished"]);
+export type ReadingStatus = z.infer<typeof ReadingStatus>;
+
+export const LibraryItem = z.object({
+  documentId: z.string(),
+  title: z.string(),
+  status: ReadingStatus,
+  percent: z.number().nullable(),
+  access: z.enum(["open", "paywalled", "unknown"]).default("unknown"),
+});
+export type LibraryItem = z.infer<typeof LibraryItem>;
+
+export const LibraryList = z.object({ items: z.array(LibraryItem), nextCursor: z.string().nullable().optional() });
+export type LibraryList = z.infer<typeof LibraryList>;
+
+export const Workbench = z.object({
+  resume: z
+    .object({
+      documentId: z.string(),
+      title: z.string(),
+      authors: z.array(z.string()).default([]),
+      year: z.number().nullable().optional(),
+      percent: z.number().nullable(),
+      pageCount: z.number().nullable().optional(),
+      pagesRead: z.array(z.number()).default([]),
+      lastPage: z.number().nullable().optional(),
+      lastHighlight: z.object({ quote: z.string(), page: z.number().nullable().optional() }).nullable().optional(),
+    })
+    .nullable(),
+  alsoOpen: z.array(LibraryItem.pick({ documentId: true, title: true, percent: true })).default([]),
+  counts: z.object({ unread: z.number(), reading: z.number(), finished: z.number() }),
+  /** Last 7 days, oldest first. */
+  minutesPerDay: z.array(z.object({ date: z.string(), minutes: z.number() })).default([]),
+  streakDays: z.number().default(0),
+  olderNote: z.object({ body: z.string(), documentId: z.string(), title: z.string() }).nullable().optional(),
+});
+export type Workbench = z.infer<typeof Workbench>;
+
+export const AddUrlResponse = z.object({ jobId: z.string(), documentId: z.string().optional() });
+export type AddUrlResponse = z.infer<typeof AddUrlResponse>;
+
+export const JobStatus = z.object({
+  id: z.string(),
+  status: z.enum(["queued", "running", "done", "failed"]),
+  documentId: z.string().optional(),
+  error: z.string().optional(),
+});
+export type JobStatus = z.infer<typeof JobStatus>;

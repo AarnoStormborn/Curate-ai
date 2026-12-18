@@ -4,7 +4,13 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { AuthMe } from "@curate-ai/shared";
+import type { AuthMe, JobStatus, LibraryList, Workbench } from "@curate-ai/shared";
+import {
+  AddUrlResponse as AddUrlResponseSchema,
+  JobStatus as JobStatusSchema,
+  LibraryList as LibraryListSchema,
+  Workbench as WorkbenchSchema,
+} from "@curate-ai/shared";
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
 
@@ -64,6 +70,22 @@ export async function triggerIngest(mode: "seed" | "live"): Promise<void> {
 /** PUT /api/library/:documentId (backend milestone 3; until then this fails and the UI says so). */
 export async function saveToLibrary(documentId: string): Promise<void> {
   await request(`/library/${encodeURIComponent(documentId)}`, { method: "PUT" });
+}
+
+export async function fetchWorkbench(signal?: AbortSignal): Promise<Workbench> {
+  return WorkbenchSchema.parse(await request("/workbench", { signal }));
+}
+
+export async function fetchLibrary(signal?: AbortSignal): Promise<LibraryList> {
+  return LibraryListSchema.parse(await request("/library?limit=60&sort=recent", { signal }));
+}
+
+export async function addUrl(url: string): Promise<{ jobId: string; documentId?: string }> {
+  return AddUrlResponseSchema.parse(await request("/documents/url", { method: "POST", body: JSON.stringify({ url }) }));
+}
+
+export async function fetchJob(id: string): Promise<JobStatus> {
+  return JobStatusSchema.parse(await request(`/jobs/${encodeURIComponent(id)}`));
 }
 
 export async function fetchMe(): Promise<AuthMe> {
