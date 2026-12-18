@@ -6,6 +6,7 @@ import { Landing } from "./views/Landing.js";
 import { Login } from "./views/Login.js";
 import Search from "./views/Search.js";
 import { Desk } from "./views/Desk.js";
+import { Reader } from "./views/Reader.js";
 import { Placeholder } from "./views/Placeholder.js";
 import { Empty } from "./components/States.js";
 
@@ -20,7 +21,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: "home", Component: Desk },
           { path: "search", Component: Search },
-          { path: "read/:docId", element: <Placeholder title="Reader" /> },
+          { path: "read/:docId", Component: Reader },
           { path: "graph", element: <Placeholder title="Your reading graph" /> },
         ],
       },

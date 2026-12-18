@@ -212,3 +212,45 @@ export const JobStatus = z.object({
   error: z.string().optional(),
 });
 export type JobStatus = z.infer<typeof JobStatus>;
+
+// --- Reader (frontend M3). Based on backend.md section 5/6; the extra fields on the reader response are proposed by the frontend. ---
+
+export const ReadingPosition = z.union([
+  z.object({ page: z.number().int().min(1), offset: z.number().min(0).max(1).default(0) }),
+  z.object({ scroll: z.number().min(0).max(1) }),
+]);
+export type ReadingPosition = z.infer<typeof ReadingPosition>;
+
+/** GET /api/documents/:id/reader */
+export const ReaderInfo = z.object({
+  document: z.object({
+    id: z.string(),
+    title: z.string(),
+    authors: z.array(z.string()).default([]),
+    year: z.number().nullable().optional(),
+    url: z.string().nullable().optional(),
+  }),
+  mode: z.enum(["pdf", "text", "external"]),
+  pdfUrl: z.string().optional(),
+  fileId: z.string().optional(),
+  /** Readable text for mode "text". */
+  text: z.string().optional(),
+  lastPosition: ReadingPosition.nullable().default(null),
+  pagesRead: z.array(z.number()).default([]),
+  percent: z.number().nullable().default(null),
+  status: ReadingStatus.default("unread"),
+});
+export type ReaderInfo = z.infer<typeof ReaderInfo>;
+
+/** POST /api/library/:documentId/progress */
+export const ProgressBeat = z.object({
+  eventId: z.string(),
+  position: ReadingPosition,
+  pagesRead: z.array(z.number().int().min(1)).default([]),
+  pageCount: z.number().int().optional(),
+  secondsDelta: z.number().min(0).max(30),
+});
+export type ProgressBeat = z.infer<typeof ProgressBeat>;
+
+export const ProgressResult = z.object({ percent: z.number().nullable(), status: ReadingStatus });
+export type ProgressResult = z.infer<typeof ProgressResult>;

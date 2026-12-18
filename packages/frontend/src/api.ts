@@ -4,11 +4,13 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { AuthMe, JobStatus, LibraryList, Workbench } from "@curate-ai/shared";
+import type { AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
   LibraryList as LibraryListSchema,
+  ProgressResult as ProgressResultSchema,
+  ReaderInfo as ReaderInfoSchema,
   Workbench as WorkbenchSchema,
 } from "@curate-ai/shared";
 
@@ -86,6 +88,21 @@ export async function addUrl(url: string): Promise<{ jobId: string; documentId?:
 
 export async function fetchJob(id: string): Promise<JobStatus> {
   return JobStatusSchema.parse(await request(`/jobs/${encodeURIComponent(id)}`));
+}
+
+export async function fetchReader(docId: string, signal?: AbortSignal): Promise<ReaderInfo> {
+  return ReaderInfoSchema.parse(await request(`/documents/${encodeURIComponent(docId)}/reader`, { signal }));
+}
+
+/** `keepalive` lets the last beat survive the tab closing. */
+export async function sendProgress(docId: string, beat: ProgressBeat, keepalive = false): Promise<ProgressResult> {
+  return ProgressResultSchema.parse(
+    await request(`/library/${encodeURIComponent(docId)}/progress`, { method: "POST", body: JSON.stringify(beat), keepalive }),
+  );
+}
+
+export async function setStatus(docId: string, status: ReadingStatus): Promise<void> {
+  await request(`/library/${encodeURIComponent(docId)}`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
 
 export async function fetchMe(): Promise<AuthMe> {
