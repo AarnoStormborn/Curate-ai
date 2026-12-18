@@ -14,6 +14,11 @@ import { ingestRoutes } from "./routes/ingest.js";
 import { registerAuth } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
 import { createGoogleClient, type GoogleClient } from "./auth/google.js";
+import { jobRoutes } from "./routes/jobs.js";
+import { sourceRoutes } from "./routes/sources.js";
+import { createSafeFetch, type SafeFetch } from "./net/safe-fetch.js";
+import { createJobRunner, type JobRunner } from "./services/jobs.js";
+import { createGate, importUrl } from "./services/url-import.js";
 
 export interface AppDeps {
   db: Database.Database;
@@ -24,6 +29,12 @@ export interface AppDeps {
   logger?: boolean;
   /** Override the Google client (tests). */
   google?: GoogleClient;
+  /** Override the SSRF-safe fetcher (tests). */
+  safeFetch?: SafeFetch;
+  /** Override the job runner (tests). */
+  jobs?: JobRunner;
+  /** Spacing between arXiv API calls. Default 3s, as its terms ask. */
+  arxivIntervalMs?: number;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -55,7 +66,27 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(healthRoutes);
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });
   void app.register(searchRoutes, { search: deps.search });
-  void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config });
+  const safeFetch = deps.safeFetch ?? createSafeFetch();
+  const arxivGate = createGate(deps.arxivIntervalMs ?? 3000);
+  const jobs =
+    deps.jobs ??
+    createJobRunner(
+      deps.db,
+      {
+        "import-url": (payload, ctx) =>
+          importUrl(
+            { db: deps.db, embedder: deps.embedder, safeFetch, maxDocsPerUser: deps.config.MAX_DOCS_PER_USER, arxivGate },
+            ctx.userId!,
+            payload as { url: string; title?: string },
+          ),
+      },
+      { log: (m, e) => app.log.error({ err: e }, m) },
+    );
+  app.addHook("onClose", async () => jobs.close());
+
+  void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, jobs });
+  void app.register(jobRoutes, { jobs });
+  void app.register(sourceRoutes, { db: deps.db });
   void app.register(ingestRoutes, { ingest: deps.ingest });
 
   app.setErrorHandler((err, _req, reply) => {

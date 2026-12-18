@@ -143,10 +143,52 @@ COMMIT;
 `;
 }
 
+/** Personal/paid sources (no credentials, ever) and the background job queue. */
+export function sourcesAndJobsSql(): string {
+  return `
+CREATE TABLE sources (
+  id             TEXT PRIMARY KEY,
+  user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name           TEXT NOT NULL,
+  homepage_url   TEXT,
+  type           TEXT NOT NULL DEFAULT 'other' CHECK (type IN ('journal','database','newsletter','other')),
+  is_paid        INTEGER NOT NULL DEFAULT 0,
+  access_via     TEXT NOT NULL DEFAULT 'none' CHECK (access_via IN ('personal','institution','none')),
+  proxy_prefix   TEXT,
+  cost_amount    REAL,
+  cost_currency  TEXT,
+  billing_period TEXT CHECK (billing_period IN ('monthly','yearly','once')),
+  renews_on      TEXT,
+  notes          TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_sources_user ON sources(user_id);
+
+ALTER TABLE documents ADD COLUMN source_id TEXT REFERENCES sources(id) ON DELETE SET NULL;
+
+CREATE TABLE jobs (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT REFERENCES users(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL,
+  payload    TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed')),
+  result     TEXT,
+  error      TEXT,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_jobs_queue ON jobs(status, created_at);
+CREATE INDEX idx_jobs_user ON jobs(user_id, status);
+`;
+}
+
 const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
   { version: 3, sql: ownershipSql, foreignKeysOff: true },
+  { version: 4, sql: () => sourcesAndJobsSql() },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */

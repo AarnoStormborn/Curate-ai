@@ -123,6 +123,16 @@ Removing from library keeps annotations. Deleting a private document removes its
 6. Send no cookies or credentials; do not return raw responses or internal error detail to the client.
 7. Never render fetched HTML as is; store extracted text or sanitized HTML. Parse PDFs in a worker with memory and time limits.
 
+**As built (milestone 2, first slice):**
+- `net/safe-fetch.ts` implements the seven rules above, except the PDF worker (no server-side PDF parsing yet). Address checks are in `net/ip.ts`; the fetcher resolves DNS itself, refuses a host if any record is non-public, connects to the address it validated, and re-checks every redirect. Tests cover the address table, redirects to internal hosts, a gzip bomb, stalls, pinning and generic error messages, using a local server with the guard relaxed.
+- `POST /api/documents/url {url, title?}` returns `202 {jobId}`; `GET /api/jobs/:id` reports `queued | running | succeeded | failed` and a result or a user-safe error. Jobs live in SQLite, survive a restart (running jobs return to the queue), run two at a time, and a user may have 5 active. A job is visible only to its creator.
+- Result states: `indexed` (readable text, searchable), `link_only` (reason `pdf`, `no_text`, `blocked` for 401/402/403/429/451, or `arxiv_lookup_failed`), `duplicate`. Not-allowed addresses, odd ports, 404s, timeouts and network errors fail the job and save nothing.
+- arXiv links (abs, pdf, `arXiv:` forms, versions) resolve through the arXiv API with a global gate of one call per 3 seconds. Only title, abstract and authors are stored; the PDF is never fetched. DOIs are recognised and stored in metadata, then the page is fetched like any link. Crossref/OpenAlex lookups for DOIs are part of the discovery slice.
+- Pages are reduced to plain text with Readability; HTML is never stored.
+- A user's own source (matched on the homepage host or a subdomain) is attached to imports via `documents.source_id`.
+- `GET/POST/PATCH/DELETE /api/sources`: name, homepage, type, paid flag, access route, proxy prefix (https only), cost, currency, billing period, renewal date, notes. Unknown fields are rejected, so no `password` can be posted, and notes that look like `password: ...`, `token = ...` are refused. Capped at 200 per user.
+- Still to do in milestone 2: discovery and import from OpenAlex and arXiv search, `POST /documents/upload` with file storage and quotas, and choosing a document's source manually.
+
 ## 8. PDFs and licensing
 
 - **arXiv:** its API terms prohibit hosting e-prints unless the license permits. The reader loads the PDF in the browser directly from `arxiv.org` (it currently sends `access-control-allow-origin: *`), linking the abstract page. No server proxy or cache. The server may extract text for search; whether it may keep that full text is an open decision, so default to metadata and abstract only.
