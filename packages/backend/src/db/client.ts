@@ -236,12 +236,50 @@ CREATE TABLE progress_events (
 `;
 }
 
+/** Highlights, notes, bookmarks and replies, with a private full-text index kept in step by triggers. */
+export function annotationsSql(): string {
+  return `
+CREATE TABLE annotations (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  file_id     TEXT REFERENCES files(id) ON DELETE SET NULL,
+  parent_id   TEXT REFERENCES annotations(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('highlight','note','bookmark')),
+  color       TEXT NOT NULL DEFAULT 'yellow' CHECK (color IN ('yellow','green','blue','pink')),
+  body_md     TEXT NOT NULL DEFAULT '',
+  anchor_json TEXT,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_annotations_doc ON annotations(user_id, document_id);
+CREATE INDEX idx_annotations_parent ON annotations(parent_id);
+
+CREATE VIRTUAL TABLE annotations_fts USING fts5(
+  body, quote, annotation_id UNINDEXED, user_id UNINDEXED, tokenize = 'porter unicode61'
+);
+CREATE TRIGGER annotations_ai AFTER INSERT ON annotations BEGIN
+  INSERT INTO annotations_fts (body, quote, annotation_id, user_id)
+  VALUES (new.body_md, COALESCE(json_extract(new.anchor_json, '$.quote'), ''), new.id, new.user_id);
+END;
+CREATE TRIGGER annotations_au AFTER UPDATE OF body_md ON annotations BEGIN
+  DELETE FROM annotations_fts WHERE annotation_id = old.id;
+  INSERT INTO annotations_fts (body, quote, annotation_id, user_id)
+  VALUES (new.body_md, COALESCE(json_extract(new.anchor_json, '$.quote'), ''), new.id, new.user_id);
+END;
+CREATE TRIGGER annotations_ad AFTER DELETE ON annotations BEGIN
+  DELETE FROM annotations_fts WHERE annotation_id = old.id;
+END;
+`;
+}
+
 const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
   { version: 3, sql: ownershipSql, foreignKeysOff: true },
   { version: 4, sql: () => sourcesAndJobsSql() },
   { version: 5, sql: () => readingSql() },
+  { version: 6, sql: () => annotationsSql() },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */
