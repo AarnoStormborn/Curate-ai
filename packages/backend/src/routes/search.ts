@@ -25,9 +25,9 @@ function parseSearchQuery(query: Record<string, unknown>): SearchRequest {
 }
 
 export function searchRoutes(app: FastifyInstance, opts: SearchOptions): void {
-  app.get("/api/search", async (req, reply) => {
+  app.get("/api/search", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
     const searchReq = parseSearchQuery(req.query as Record<string, unknown>);
-    const response = await opts.search.search(searchReq);
+    const response = await opts.search.search(searchReq, req.user?.id ?? null);
     void reply.header("cache-control", "no-store");
     return response;
   });

@@ -21,7 +21,8 @@ interface Candidate {
 }
 
 export interface SearchService {
-  search(req: Partial<SearchRequest> & { q: string }): Promise<SearchResponse>;
+  /** `viewerId` is the signed-in user (or null): results are limited to public documents plus theirs. */
+  search(req: Partial<SearchRequest> & { q: string }, viewerId?: string | null): Promise<SearchResponse>;
 }
 
 export interface SearchServiceOptions {
@@ -95,7 +96,7 @@ export function createSearchService(
   }
 
   return {
-    async search(req: SearchRequest): Promise<SearchResponse> {
+    async search(req: SearchRequest, viewerId: string | null = null): Promise<SearchResponse> {
       const t0 = performance.now();
       const mode: SearchMode = req.mode ?? (req.hybrid === false ? "bm25" : "hybrid");
       const limit = req.limit ?? 10;
@@ -131,11 +132,11 @@ export function createSearchService(
         expansions.map(async (q) => {
           const [bm25Hits, queryEmbedding] = await Promise.all([
             mode !== "vector"
-              ? Promise.resolve(bm25Search(db, q, poolSize * 4))
+              ? Promise.resolve(bm25Search(db, q, poolSize * 4, viewerId))
               : Promise.resolve([] as Awaited<ReturnType<typeof bm25Search>>),
             mode !== "bm25" ? embedder.embed([q]).then((rows) => rows[0]) : Promise.resolve(undefined),
           ]);
-          const vecHits = mode !== "bm25" && queryEmbedding ? vectorSearch(db, queryEmbedding, poolSize * 4) : [];
+          const vecHits = mode !== "bm25" && queryEmbedding ? vectorSearch(db, queryEmbedding, poolSize * 4, viewerId) : [];
           return { q, bm25Hits, vecHits };
         }),
       );
@@ -203,6 +204,9 @@ export function createSearchService(
       const filtered = candidates.filter((c) => {
         const doc = docById.get(c.documentId) as Record<string, unknown> | undefined;
         if (!doc) return false;
+        // Defence in depth: the indexes are already scoped, but never return another user's document.
+        const owner = doc.owner_id as string | null | undefined;
+        if (owner && owner !== viewerId) return false;
         if (sourceType && doc.source_type !== sourceType) return false;
         const pub = doc.published_at as string | null | undefined;
         if (req.from && pub && pub < req.from) return false;

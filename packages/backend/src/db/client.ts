@@ -96,9 +96,57 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `;
 }
 
-const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string }> = [
+/**
+ * Ownership. `documents.owner_id` NULL means public (server-imported); otherwise the document is
+ * private to that user. The global `url UNIQUE` becomes unique per owner, so one user's URL never
+ * collides with, or reveals, another's. Vector rows get a `scope` partition ('public' or a user id)
+ * so a query can ask for exactly the scopes the viewer may see.
+ *
+ * Rebuilds the table (SQLite cannot drop a column constraint), keeping every rowid so the FTS index
+ * stays valid. Runs with foreign keys off, as SQLite's table-rebuild procedure requires.
+ */
+export function ownershipSql(embeddingDim: number): string {
+  return `
+BEGIN;
+CREATE TABLE documents_new (
+  id           TEXT PRIMARY KEY,
+  owner_id     TEXT REFERENCES users(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  url          TEXT,
+  source       TEXT NOT NULL,
+  source_type  TEXT NOT NULL CHECK (source_type IN ('arxiv','rss','reddit','seed','manual')),
+  summary      TEXT,
+  content      TEXT NOT NULL,
+  tags         TEXT NOT NULL DEFAULT '[]',
+  metadata     TEXT NOT NULL DEFAULT '{}',
+  published_at TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+INSERT INTO documents_new (rowid, id, title, url, source, source_type, summary, content, tags, metadata, published_at, created_at)
+  SELECT rowid, id, title, url, source, source_type, summary, content, tags, metadata, published_at, created_at FROM documents;
+DROP TABLE documents;
+ALTER TABLE documents_new RENAME TO documents;
+CREATE UNIQUE INDEX idx_documents_owner_url ON documents(coalesce(owner_id, ''), url) WHERE url IS NOT NULL;
+CREATE INDEX idx_documents_owner ON documents(owner_id);
+CREATE INDEX idx_documents_source_type ON documents(source_type);
+CREATE INDEX idx_documents_published_at ON documents(published_at);
+
+CREATE TEMP TABLE vec_copy AS SELECT rowid AS chunk_id, embedding FROM chunks_vec;
+DROP TABLE chunks_vec;
+CREATE VIRTUAL TABLE chunks_vec USING vec0(
+  scope text partition key,
+  embedding float[${embeddingDim}] distance_metric=cosine
+);
+INSERT INTO chunks_vec (rowid, scope, embedding) SELECT chunk_id, 'public', embedding FROM vec_copy;
+DROP TABLE vec_copy;
+COMMIT;
+`;
+}
+
+const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
+  { version: 3, sql: ownershipSql, foreignKeysOff: true },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */
@@ -123,9 +171,17 @@ export function openDb(path: string, embeddingDim = 384): Database.Database {
     ),
   );
   for (const m of MIGRATIONS) {
-    if (!applied.has(m.version)) {
+    if (applied.has(m.version)) continue;
+    // PRAGMA foreign_keys is a no-op inside a transaction, so toggle it around the whole migration.
+    if (m.foreignKeysOff) db.pragma("foreign_keys = OFF");
+    try {
       db.exec(m.sql(embeddingDim));
       db.prepare("INSERT INTO schema_migrations (version) VALUES (?)").run(m.version);
+    } catch (err) {
+      if (db.inTransaction) db.exec("ROLLBACK");
+      throw err;
+    } finally {
+      if (m.foreignKeysOff) db.pragma("foreign_keys = ON");
     }
   }
   return db;

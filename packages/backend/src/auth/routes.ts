@@ -21,6 +21,9 @@ const STATE_COOKIE = "oauth_state";
 const VERIFIER_COOKIE = "oauth_verifier";
 const OAUTH_PATH = "/api/auth";
 
+// Sign-in endpoints are brute-force and abuse targets: keep them tight, per client IP.
+const AUTH_LIMIT = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
+
 const DevLogin = z.object({ email: z.string().email(), name: z.string().max(100).optional() });
 
 const sameString = (a: string, b: string): boolean => {
@@ -40,7 +43,7 @@ export function authRoutes(app: FastifyInstance, opts: AuthRouteOptions): void {
     providers: { google: google.enabled, dev: opts.devLogin },
   }));
 
-  app.get("/api/auth/google", async (_req, reply) => {
+  app.get("/api/auth/google", AUTH_LIMIT, async (_req, reply) => {
     if (!google.enabled) return reply.code(503).send({ error: "google_sign_in_not_configured" });
     const state = randomToken();
     const verifier = newCodeVerifier();
@@ -49,7 +52,7 @@ export function authRoutes(app: FastifyInstance, opts: AuthRouteOptions): void {
     return reply.redirect(google.authorizationUrl(state, verifier));
   });
 
-  app.get("/api/auth/google/callback", async (req, reply) => {
+  app.get("/api/auth/google/callback", AUTH_LIMIT, async (req, reply) => {
     const q = req.query as { code?: string; state?: string; error?: string };
     const state = req.cookies[STATE_COOKIE];
     const verifier = req.cookies[VERIFIER_COOKIE];
@@ -76,7 +79,7 @@ export function authRoutes(app: FastifyInstance, opts: AuthRouteOptions): void {
   });
 
   if (opts.devLogin) {
-    app.post("/api/auth/dev-login", async (req, reply) => {
+    app.post("/api/auth/dev-login", AUTH_LIMIT, async (req, reply) => {
       const parsed = DevLogin.safeParse(req.body);
       if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
       const result = findOrCreateUser(
@@ -97,7 +100,7 @@ export function authRoutes(app: FastifyInstance, opts: AuthRouteOptions): void {
     });
   }
 
-  app.post("/api/auth/logout", async (req, reply) => {
+  app.post("/api/auth/logout", AUTH_LIMIT, async (req, reply) => {
     const token = req.cookies[SESSION_COOKIE];
     if (token) deleteSession(db, token);
     clearSessionCookie(reply, config);
