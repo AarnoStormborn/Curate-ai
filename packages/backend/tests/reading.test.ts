@@ -108,7 +108,7 @@ describe("parseRange", () => {
 
 describe("readerMode", () => {
   it("own upload wins and is served from this backend", () =>
-    expect(readerMode({ url: null, content: "t", metadata: {} }, { id: "f1" })).toEqual({ mode: "pdf", fileId: "f1", fileUrl: "/api/files/f1" }));
+    expect(readerMode({ url: null, content: "t", metadata: {} }, { id: "f1" })).toEqual({ mode: "pdf", fileId: "f1", pdfUrl: "/api/files/f1" }));
   it("arXiv papers load from arXiv, by metadata or by URL", () => {
     expect(readerMode({ url: "https://arxiv.org/abs/1706.03762", content: "x", metadata: { arxivId: "1706.03762" } }, null)).toMatchObject({ mode: "pdf", pdfUrl: "https://arxiv.org/pdf/1706.03762" });
     expect(readerMode({ url: "https://arxiv.org/abs/2005.11401v2", content: "x", metadata: {} }, null)).toMatchObject({ mode: "pdf", pdfUrl: "https://arxiv.org/pdf/2005.11401" });
@@ -261,8 +261,8 @@ describe("uploads", () => {
     expect(ok.statusCode).toBe(201);
     expect(ok.json().documentId).toBe("d1");
     expect((await alice.upload(form({}, { name: "b.pdf", content: PDF("2") }), "/api/documents/d1/file")).statusCode).toBe(409);
-    const reader = (await alice.get("/api/documents/d1/reader")).json().reader;
-    expect(reader).toMatchObject({ mode: "pdf", fileUrl: `/api/files/${ok.json().fileId}` });
+    const reader = (await alice.get("/api/documents/d1/reader")).json();
+    expect(reader).toMatchObject({ mode: "pdf", pdfUrl: `/api/files/${ok.json().fileId}` });
   });
 
   it("deleting a file keeps the document; deleting the document removes the file from disk", async () => {
@@ -398,7 +398,7 @@ describe("library and progress", () => {
     const { alice, anon } = await setup();
     const { documentId } = await uploadPdf(alice);
     await alice.post(`/api/library/${documentId}/progress`, { pageCount: 9, pagesRead: [1], position: { page: 3, offset: 0.25 } });
-    expect((await alice.get(`/api/documents/${documentId}/reader`)).json().reader).toMatchObject({ mode: "pdf", lastPosition: { page: 3, offset: 0.25 } });
+    expect((await alice.get(`/api/documents/${documentId}/reader`)).json()).toMatchObject({ mode: "pdf", lastPosition: { page: 3, offset: 0.25 } });
     expect((await anon.get(`/api/documents/${documentId}/reader`)).statusCode).toBe(404);
     await alice.del(`/api/documents/${documentId}`);
     expect((await alice.get("/api/library")).json().items).toEqual([]);
@@ -408,7 +408,7 @@ describe("library and progress", () => {
     const { admin, anon, db } = await setup();
     db.prepare("INSERT INTO documents (id, title, url, source, source_type, content, metadata) VALUES ('pub1', 'Attention', 'https://arxiv.org/abs/1706.03762', 'arXiv', 'arxiv', 'abstract text', '{}')").run();
     void admin;
-    const r = (await anon.get("/api/documents/pub1/reader")).json().reader;
+    const r = (await anon.get("/api/documents/pub1/reader")).json();
     expect(r).toMatchObject({ mode: "pdf", pdfUrl: "https://arxiv.org/pdf/1706.03762", lastPosition: null });
   });
 

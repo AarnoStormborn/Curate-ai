@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
-import type { Anchor, AnnotationInput, AnnotationView } from "@curate-ai/shared";
+import type { Anchor, AnnotationWrite, AnnotationView } from "@curate-ai/shared";
 import { toFtsQuery } from "../retrieval/bm25.js";
 
 /** A rule the caller broke; the route turns it into a 400 with this message. */
@@ -41,7 +41,7 @@ export function getAnnotation(db: Database.Database, userId: string, id: string)
  *  - note: needs text; an anchor is optional (none = a note on the whole document).
  *  - a reply (parentId): a note with no anchor, under a top-level highlight or note on the same document.
  */
-export function createAnnotation(db: Database.Database, userId: string, input: AnnotationInput): AnnotationView {
+export function createAnnotation(db: Database.Database, userId: string, input: AnnotationWrite): AnnotationView {
   const body = (input.bodyMd ?? "").trim();
   const { kind } = input;
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AnnotationColor } from "./schemas.js";
 
 // ============================================================================
 // Annotations: highlights, notes, bookmarks and replies. Private to their author.
@@ -6,9 +7,6 @@ import { z } from "zod";
 
 export const AnnotationKind = z.enum(["highlight", "note", "bookmark"]);
 export type AnnotationKind = z.infer<typeof AnnotationKind>;
-
-export const AnnotationColor = z.enum(["yellow", "green", "blue", "pink"]);
-export type AnnotationColor = z.infer<typeof AnnotationColor>;
 
 const norm = z.number().min(0).max(1);
 const Rect = z.object({ x: norm, y: norm, w: norm, h: norm }).strict();
@@ -43,7 +41,7 @@ export type Anchor = z.infer<typeof Anchor>;
 
 export const BODY_MAX = 20_000;
 
-export const AnnotationInput = z
+export const AnnotationWrite = z
   .object({
     documentId: z.string().min(1).max(100),
     kind: AnnotationKind,
@@ -55,7 +53,7 @@ export const AnnotationInput = z
     fileId: z.string().min(1).max(100).optional(),
   })
   .strict();
-export type AnnotationInput = z.infer<typeof AnnotationInput>;
+export type AnnotationWrite = z.infer<typeof AnnotationWrite>;
 
 export const AnnotationPatch = z
   .object({ bodyMd: z.string().max(BODY_MAX).optional(), color: AnnotationColor.optional() })

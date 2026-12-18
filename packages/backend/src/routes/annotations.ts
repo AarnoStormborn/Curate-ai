@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { AnnotationInput, AnnotationKind, AnnotationPatch } from "@curate-ai/shared";
+import { AnnotationWrite, AnnotationKind, AnnotationPatch } from "@curate-ai/shared";
 import type Database from "better-sqlite3";
 import { ZodValidationError } from "../app.js";
 import { requireUser } from "../auth/plugin.js";
@@ -50,26 +50,26 @@ export function annotationRoutes(app: FastifyInstance, opts: { db: Database.Data
   });
 
   app.post("/api/annotations", WRITE, async (req, reply) => {
-    const parsed = AnnotationInput.safeParse(req.body);
+    const parsed = AnnotationWrite.safeParse(req.body);
     if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
     // You can annotate any document you can see: public ones, or your own.
     if (!getDocumentById(db, parsed.data.documentId, req.user!.id)) return reply.code(404).send({ error: "not_found" });
     const created = guard(reply, () => createAnnotation(db, req.user!.id, parsed.data));
-    if (created) return reply.code(201).send({ annotation: created });
+    if (created) return reply.code(201).send(created);
     return reply;
   });
 
   app.get("/api/annotations/:id", { preHandler: requireUser }, async (req, reply) => {
     const a = getAnnotation(db, req.user!.id, (req.params as { id: string }).id);
     if (!a) return reply.code(404).send({ error: "not_found" });
-    return { annotation: a };
+    return a;
   });
 
   app.patch("/api/annotations/:id", WRITE, async (req, reply) => {
     const parsed = AnnotationPatch.safeParse(req.body);
     if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
     const updated = guard(reply, () => updateAnnotation(db, req.user!.id, (req.params as { id: string }).id, parsed.data));
-    if (updated) return { annotation: updated };
+    if (updated) return updated;
     return reply;
   });
 

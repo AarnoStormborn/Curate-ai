@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
-import type { Job, JobStatus } from "@curate-ai/shared";
+import type { Job, JobState } from "@curate-ai/shared";
 
 /** An error whose message is safe to show to the user. Anything else is logged and replaced by a generic message. */
 export class UserFacingError extends Error {
@@ -94,7 +94,7 @@ export function createJobRunner(
     },
     get(id, userId) {
       const r = db.prepare("SELECT * FROM jobs WHERE id = ? AND user_id = ?").get(id, userId) as
-        | { id: string; type: string; status: JobStatus; result: string | null; error: string | null; created_at: string; updated_at: string }
+        | { id: string; type: string; status: JobState; result: string | null; error: string | null; created_at: string; updated_at: string }
         | undefined;
       return r
         ? { id: r.id, type: r.type, status: r.status, result: r.result ? JSON.parse(r.result) : null, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at }

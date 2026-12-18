@@ -58,8 +58,8 @@ async function setup(responder: Responder, overrides: Partial<Config> = {}) {
     expect(res.statusCode, res.body).toBe(202);
     const jobId = res.json().jobId as string;
     for (let i = 0; i < 400; i++) {
-      const job = (await who("GET", `/api/jobs/${jobId}`)).json().job;
-      if (job.status === "succeeded" || job.status === "failed") return job as { status: string; result: Record<string, string> | null; error: string | null };
+      const job = (await who("GET", `/api/jobs/${jobId}`)).json();
+      if (job.status === "done" || job.status === "failed") return job as { status: string; result: Record<string, string> | null; error: string | null };
       await new Promise((r) => setTimeout(r, 5));
     }
     throw new Error("job did not finish");
@@ -104,7 +104,7 @@ describe("POST /api/documents/url", () => {
   it("imports a web page: private, searchable, text only", async () => {
     const t = await setup((u) => ok(u, page("Late interaction retrieval")));
     const job = await t.run(t.alice, "https://blog.example.com/late-interaction?utm_source=tw");
-    expect(job.status).toBe("succeeded");
+    expect(job.status).toBe("done");
     expect(job.result).toMatchObject({ status: "indexed", title: "Late interaction retrieval" });
     const doc = (await t.alice("GET", `/api/documents/${job.result!.documentId}`)).json();
     expect(doc.document.url).toBe("https://blog.example.com/late-interaction");
@@ -246,7 +246,7 @@ describe("POST /api/documents/url", () => {
 
   it("tags the import with the user's own matching source", async () => {
     const t = await setup((u) => ok(u, page("Paid article")));
-    const src = (await t.alice("POST", "/api/sources", { name: "Journal of Examples", homepageUrl: "https://www.example.org", isPaid: true })).json().source;
+    const src = (await t.alice("POST", "/api/sources", { name: "Journal of Examples", homepageUrl: "https://www.example.org", isPaid: true })).json();
     const job = await t.run(t.alice, "https://articles.example.org/x/1");
     const row = t.db.prepare("SELECT source, source_id FROM documents WHERE id = ?").get(job.result!.documentId) as { source: string; source_id: string };
     expect(row).toEqual({ source: "Journal of Examples", source_id: src.id });

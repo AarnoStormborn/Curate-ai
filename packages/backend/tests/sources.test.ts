@@ -27,11 +27,11 @@ describe("sources", () => {
     const { alice } = await setup();
     const created = await alice("POST", "/api/sources", valid);
     expect(created.statusCode).toBe(201);
-    const s = created.json().source;
+    const s = created.json();
     expect(s).toMatchObject({ name: "Nature", isPaid: true, accessVia: "institution", costAmount: 199, renewsOn: "2027-01-15" });
-    expect((await alice("GET", `/api/sources/${s.id}`)).json().source.name).toBe("Nature");
+    expect((await alice("GET", `/api/sources/${s.id}`)).json().name).toBe("Nature");
     const patched = await alice("PATCH", `/api/sources/${s.id}`, { costAmount: 249, notes: null });
-    expect(patched.json().source).toMatchObject({ costAmount: 249, notes: null, name: "Nature" });
+    expect(patched.json()).toMatchObject({ costAmount: 249, notes: "", name: "Nature" });
     expect((await alice("GET", "/api/sources")).json().sources).toHaveLength(1);
     expect((await alice("DELETE", `/api/sources/${s.id}`)).statusCode).toBe(204);
     expect((await alice("GET", `/api/sources/${s.id}`)).statusCode).toBe(404);
@@ -39,18 +39,18 @@ describe("sources", () => {
 
   it("applies defaults for a minimal source", async () => {
     const { alice } = await setup();
-    const s = (await alice("POST", "/api/sources", { name: "My newsletter" })).json().source;
+    const s = (await alice("POST", "/api/sources", { name: "My newsletter" })).json();
     expect(s).toMatchObject({ type: "other", isPaid: false, accessVia: "none", homepageUrl: null, costAmount: null });
   });
 
   it("are private: another user's source is a 404 for read, update and delete", async () => {
     const { alice, bob } = await setup();
-    const id = (await alice("POST", "/api/sources", valid)).json().source.id;
+    const id = (await alice("POST", "/api/sources", valid)).json().id;
     expect((await bob("GET", `/api/sources/${id}`)).statusCode).toBe(404);
     expect((await bob("PATCH", `/api/sources/${id}`, { name: "Hacked" })).statusCode).toBe(404);
     expect((await bob("DELETE", `/api/sources/${id}`)).statusCode).toBe(404);
     expect((await bob("GET", "/api/sources")).json().sources).toEqual([]);
-    expect((await alice("GET", `/api/sources/${id}`)).json().source.name).toBe("Nature");
+    expect((await alice("GET", `/api/sources/${id}`)).json().name).toBe("Nature");
   });
 
   it("requires sign-in", async () => {

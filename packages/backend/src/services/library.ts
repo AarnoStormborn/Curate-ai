@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
-import type { LibraryItem, LibraryStatus, ProgressEvent } from "@curate-ai/shared";
+import type { LibraryEntry, LibraryStatus, ProgressEvent } from "@curate-ai/shared";
 
 /** The mutable part of a library item that reading events change. */
 export interface ProgressState {
@@ -61,7 +61,7 @@ const SELECT = `
 const isLinkOnly = (r: Pick<Row, "metadata" | "has_file">): boolean =>
   r.has_file === 0 && (JSON.parse(r.metadata) as { linkOnly?: boolean }).linkOnly === true;
 
-const toItem = (r: Row): LibraryItem => ({
+const toItem = (r: Row): LibraryEntry => ({
   documentId: r.document_id,
   title: r.title,
   source: r.source,
@@ -84,13 +84,13 @@ const toItem = (r: Row): LibraryItem => ({
 const rowFor = (db: Database.Database, userId: string, documentId: string): Row | undefined =>
   db.prepare(`${SELECT} WHERE li.user_id = ? AND li.document_id = ?`).get(userId, documentId) as Row | undefined;
 
-export function getLibraryItem(db: Database.Database, userId: string, documentId: string): LibraryItem | null {
+export function getLibraryItem(db: Database.Database, userId: string, documentId: string): LibraryEntry | null {
   const r = rowFor(db, userId, documentId);
   return r ? toItem(r) : null;
 }
 
 /** Add a document to the library. The caller has already checked the document is visible to the user. */
-export function addToLibrary(db: Database.Database, userId: string, documentId: string): { item: LibraryItem; created: boolean } {
+export function addToLibrary(db: Database.Database, userId: string, documentId: string): { item: LibraryEntry; created: boolean } {
   const existing = rowFor(db, userId, documentId);
   if (existing) return { item: toItem(existing), created: false };
   db.prepare("INSERT INTO library_items (id, user_id, document_id) VALUES (?, ?, ?)").run(randomUUID(), userId, documentId);
@@ -111,7 +111,7 @@ export interface ListOptions {
   offset: number;
 }
 
-export function listLibrary(db: Database.Database, userId: string, o: ListOptions): LibraryItem[] {
+export function listLibrary(db: Database.Database, userId: string, o: ListOptions): LibraryEntry[] {
   const order =
     o.sort === "title" ? "d.title COLLATE NOCASE ASC"
     : o.sort === "saved" ? "li.saved_at DESC"
@@ -123,7 +123,7 @@ export function listLibrary(db: Database.Database, userId: string, o: ListOption
 }
 
 /** The user's own choice. It sticks: later reading never overrides it. */
-export function setStatus(db: Database.Database, userId: string, documentId: string, status: LibraryStatus): LibraryItem | null {
+export function setStatus(db: Database.Database, userId: string, documentId: string, status: LibraryStatus): LibraryEntry | null {
   const r = rowFor(db, userId, documentId);
   if (!r) return null;
   const now = new Date().toISOString();
@@ -137,7 +137,7 @@ export function setStatus(db: Database.Database, userId: string, documentId: str
 }
 
 /** Record a reading event. Opening a document creates its library item. */
-export function recordProgress(db: Database.Database, userId: string, documentId: string, ev: ProgressEvent): LibraryItem {
+export function recordProgress(db: Database.Database, userId: string, documentId: string, ev: ProgressEvent): LibraryEntry {
   return db.transaction(() => {
     addToLibrary(db, userId, documentId);
     const r = rowFor(db, userId, documentId)!;
@@ -178,7 +178,7 @@ export function recordProgress(db: Database.Database, userId: string, documentId
 }
 
 /** Clear percent, pages, position and status. Notes and time spent are kept. */
-export function resetProgress(db: Database.Database, userId: string, documentId: string): LibraryItem | null {
+export function resetProgress(db: Database.Database, userId: string, documentId: string): LibraryEntry | null {
   const r = rowFor(db, userId, documentId);
   if (!r) return null;
   db.prepare(

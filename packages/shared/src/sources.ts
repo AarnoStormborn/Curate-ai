@@ -22,10 +22,10 @@ const CREDENTIAL_PATTERN = /\b(password|passwd|pwd|secret|api[ _-]?key|token|coo
 
 export const SourceKind = z.enum(["journal", "database", "newsletter", "other"]);
 export const AccessVia = z.enum(["personal", "institution", "none"]);
-export const BillingPeriod = z.enum(["monthly", "yearly", "once"]);
+export const BillingPeriod = z.enum(["monthly", "yearly"]);
 
 /** Unknown fields are rejected on purpose, so a client cannot send a `password` field and have it ignored silently. */
-export const SourceInput = z
+export const SourceWrite = z
   .object({
     name: z.string().trim().min(1).max(100),
     homepageUrl: plainUrl(["http:", "https:"]).nullable().optional(),
@@ -51,12 +51,12 @@ export const SourceInput = z
       .optional(),
   })
   .strict();
-export type SourceInput = z.infer<typeof SourceInput>;
+export type SourceWrite = z.infer<typeof SourceWrite>;
 
-export const SourcePatch = SourceInput.partial();
+export const SourcePatch = SourceWrite.partial();
 export type SourcePatch = z.infer<typeof SourcePatch>;
 
-export const Source = z.object({
+export const SourceRecord = z.object({
   id: z.string(),
   name: z.string(),
   homepageUrl: z.string().nullable(),
@@ -68,11 +68,12 @@ export const Source = z.object({
   costCurrency: z.string().nullable(),
   billingPeriod: BillingPeriod.nullable(),
   renewsOn: z.string().nullable(),
-  notes: z.string().nullable(),
+  /** Always a string (empty when none), as the app expects. */
+  notes: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
-export type Source = z.infer<typeof Source>;
+export type SourceRecord = z.infer<typeof SourceRecord>;
 
 export const UrlImportRequest = z
   .object({
@@ -83,8 +84,8 @@ export const UrlImportRequest = z
   .strict();
 export type UrlImportRequest = z.infer<typeof UrlImportRequest>;
 
-export const JobStatus = z.enum(["queued", "running", "succeeded", "failed"]);
-export type JobStatus = z.infer<typeof JobStatus>;
+export const JobState = z.enum(["queued", "running", "succeeded", "failed"]);
+export type JobState = z.infer<typeof JobState>;
 
 /** What the URL import job reports when it finishes. */
 export const UrlImportResult = z.object({
@@ -100,7 +101,7 @@ export type UrlImportResult = z.infer<typeof UrlImportResult>;
 export const Job = z.object({
   id: z.string(),
   type: z.string(),
-  status: JobStatus,
+  status: JobState,
   result: z.unknown().nullable(),
   /** A message safe to show the user. */
   error: z.string().nullable(),

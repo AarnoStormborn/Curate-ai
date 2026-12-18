@@ -43,7 +43,7 @@ type C = Awaited<ReturnType<typeof setup>>["alice"];
 const make = async (c: C, body: object) => {
   const r = await c.post("/api/annotations", body);
   expect(r.statusCode, r.body).toBe(201);
-  return r.json().annotation as { id: string; [k: string]: unknown };
+  return r.json() as { id: string; [k: string]: unknown };
 };
 
 describe("annotations", () => {
@@ -124,9 +124,9 @@ describe("annotations", () => {
   it("edits text and colour but never kind or anchor; notes cannot be emptied", async () => {
     const { alice } = await setup();
     const h = await make(alice, { documentId: "pub", kind: "highlight", anchor: PDF_ANCHOR, bodyMd: "old" });
-    const up = (await alice.patch(`/api/annotations/${h.id}`, { bodyMd: "new", color: "green" })).json().annotation;
+    const up = (await alice.patch(`/api/annotations/${h.id}`, { bodyMd: "new", color: "green" })).json();
     expect(up).toMatchObject({ bodyMd: "new", color: "green", kind: "highlight", anchor: PDF_ANCHOR });
-    expect((await alice.patch(`/api/annotations/${h.id}`, { bodyMd: "" })).json().annotation.bodyMd).toBe("");
+    expect((await alice.patch(`/api/annotations/${h.id}`, { bodyMd: "" })).json().bodyMd).toBe("");
     for (const bad of [{}, { kind: "note" }, { anchor: { type: "pdf", page: 1 } }, { color: "red" }]) {
       expect((await alice.patch(`/api/annotations/${h.id}`, bad)).statusCode, JSON.stringify(bad)).toBe(400);
     }
@@ -160,7 +160,7 @@ describe("annotations", () => {
     expect((await bob.get("/api/annotations")).json().annotations).toEqual([]);
     expect((await anon.get("/api/annotations")).statusCode).toBe(401);
     expect((await anon.post("/api/annotations", { documentId: "pub", kind: "note", bodyMd: "x" })).statusCode).toBe(401);
-    expect((await alice.get(`/api/annotations/${h.id}`)).json().annotation.bodyMd).toBe("secret zebra thought");
+    expect((await alice.get(`/api/annotations/${h.id}`)).json().bodyMd).toBe("secret zebra thought");
   });
 
   it("only works on documents you can see", async () => {

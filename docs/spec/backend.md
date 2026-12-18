@@ -223,3 +223,10 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 **Quality.** Extend the evaluation harness with a gold set for related-paper pairs and track recall and MRR as for search. Compare the current model with a scientific-paper model before launch; do not switch without re-running the numbers.
 
 **Cost.** Embedding runs on our own CPU. Cap library size and uploaded text length per user so a bulk upload cannot saturate the job queue.
+
+### API contract with the app (reconciled)
+
+The app parses every response with the schemas in `packages/shared/src/schemas.ts`, so those are the contract; `tests/contract.test.ts` feeds real backend responses through them. Single objects are returned as the object itself (sources, annotations); lists are wrapped (`{sources}`, `{annotations}`, `{items}`). `GET /documents/:id/reader` returns `{document, mode, pdfUrl?, fileId?, text?, lastPosition, pagesRead, percent, status}` (uploads use a same-origin `pdfUrl`). `GET /jobs/:id` returns `{id, status: queued|running|done|failed, documentId?, error?, result?}`. The backend's stricter write schemas keep their own names (`SourceWrite`, `AnnotationWrite`, `SourceRecord`, `LibraryEntry`, `JobState`).
+
+**Called by the app but not built yet:** `GET /workbench`, `GET /graph`, `POST /links`, `GET /documents/:id/related`, `GET /recommendations/next`, `GET /documents/:id/tag-suggestions`, `POST /documents/:id/tags`, and note search as `GET /search?scope=notes` (the backend has `GET /annotations?q=`; the app expects `{results:[{annotationId, documentId, title, page, quote, text}]}`). Milestones 4 (tags, links) and 5 (graph, workbench, recommendations).
+

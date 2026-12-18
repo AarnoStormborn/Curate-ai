@@ -12,8 +12,10 @@
   },
   "dependencies": {
     "@curate-ai/shared": "workspace:*",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-router": "^8.5.5"
   },
   "devDependencies": {
     "@testing-library/react": "^16.1.0",

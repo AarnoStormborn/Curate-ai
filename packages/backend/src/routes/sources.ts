@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { SourceInput, SourcePatch } from "@curate-ai/shared";
+import { SourceWrite, SourcePatch } from "@curate-ai/shared";
 import type Database from "better-sqlite3";
 import { ZodValidationError } from "../app.js";
 import { requireUser } from "../auth/plugin.js";
@@ -20,17 +20,17 @@ export function sourceRoutes(app: FastifyInstance, opts: { db: Database.Database
   app.get("/api/sources/:id", { preHandler: requireUser }, async (req, reply) => {
     const source = getSource(db, req.user!.id, (req.params as { id: string }).id);
     if (!source) return reply.code(404).send({ error: "not_found" });
-    return { source };
+    return source;
   });
 
   app.post("/api/sources", guard, async (req, reply) => {
-    const parsed = SourceInput.safeParse(req.body);
+    const parsed = SourceWrite.safeParse(req.body);
     if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
     if (listSources(db, req.user!.id).length >= MAX_SOURCES_PER_USER) {
       return reply.code(429).send({ error: "source_limit_reached", limit: MAX_SOURCES_PER_USER });
     }
     void reply.code(201);
-    return { source: createSource(db, req.user!.id, parsed.data) };
+    return createSource(db, req.user!.id, parsed.data);
   });
 
   app.patch("/api/sources/:id", guard, async (req, reply) => {
@@ -38,7 +38,7 @@ export function sourceRoutes(app: FastifyInstance, opts: { db: Database.Database
     if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
     const source = updateSource(db, req.user!.id, (req.params as { id: string }).id, parsed.data);
     if (!source) return reply.code(404).send({ error: "not_found" });
-    return { source };
+    return source;
   });
 
   app.delete("/api/sources/:id", guard, async (req, reply) => {

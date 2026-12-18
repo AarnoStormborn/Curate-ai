@@ -8,6 +8,14 @@ export function jobRoutes(app: FastifyInstance, opts: { jobs: JobRunner }): void
     const job = opts.jobs.get((req.params as { id: string }).id, req.user!.id);
     if (!job) return reply.code(404).send({ error: "not_found" });
     void reply.header("cache-control", "no-store");
-    return { job };
+    const result = job.result as { documentId?: string } | null;
+    return {
+      id: job.id,
+      status: job.status === "succeeded" ? "done" : job.status,
+      ...(result?.documentId ? { documentId: result.documentId } : {}),
+      ...(job.error ? { error: job.error } : {}),
+      // Extra detail beyond what the app needs: whether the page was indexed or saved as a link, and why.
+      ...(job.result ? { result: job.result } : {}),
+    };
   });
 }

@@ -29,7 +29,7 @@ export type ProgressEvent = z.infer<typeof ProgressEvent>;
 
 export const LibraryPatch = z.object({ status: LibraryStatus }).strict();
 
-export const LibraryItem = z.object({
+export const LibraryEntry = z.object({
   documentId: z.string(),
   title: z.string(),
   source: z.string(),
@@ -49,18 +49,4 @@ export const LibraryItem = z.object({
   finishedAt: z.string().nullable(),
   lastReadAt: z.string().nullable(),
 });
-export type LibraryItem = z.infer<typeof LibraryItem>;
-
-/** How the app should open a document. */
-export const ReaderInfo = z.object({
-  mode: z.enum(["pdf", "text", "external"]),
-  /** `pdf` from the user's own upload: a same-origin URL served by the backend. */
-  fileUrl: z.string().optional(),
-  fileId: z.string().optional(),
-  /** `pdf` for a paper hosted elsewhere (arXiv): the browser loads it directly from there. */
-  pdfUrl: z.string().optional(),
-  /** `text`: the extracted page text. `external`: link to open in a new tab. */
-  url: z.string().nullable().optional(),
-  lastPosition: z.unknown().nullable(),
-});
-export type ReaderInfo = z.infer<typeof ReaderInfo>;
+export type LibraryEntry = z.infer<typeof LibraryEntry>;
