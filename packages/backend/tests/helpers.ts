@@ -2,6 +2,10 @@ import type Database from "better-sqlite3";
 import type { DocumentInput } from "@curate-ai/shared";
 import type { Embedder } from "../src/embeddings/types.js";
 import { openDb } from "../src/db/client.js";
+import type { Config } from "../src/config.js";
+import { createSession } from "../src/auth/sessions.js";
+import { findOrCreateUser } from "../src/auth/users.js";
+import { SESSION_COOKIE } from "../src/auth/sessions.js";
 
 /** Deterministic word-hash embedder — no network, no model download, stable across runs. */
 export class MockEmbedder implements Embedder {
@@ -101,4 +105,51 @@ export function seedSampleDocs(db: Database.Database, embedder: Embedder): Promi
   return import("../src/retrieval/indexer.js").then(({ indexDocuments }) =>
     indexDocuments(db, embedder, SAMPLE_DOCS).then((r) => r.indexed),
   );
+}
+
+export function testConfig(overrides: Partial<Config> = {}): Config {
+  return {
+    HOST: "127.0.0.1",
+    PORT: 4000,
+    DATABASE_PATH: ":memory:",
+    EMBEDDING_MODEL: "mock",
+    EMBEDDING_DIM: 384,
+    HF_CACHE: "./data/hf-cache",
+    INGEST_SOURCES: "arxiv,rss,reddit",
+    ARXIV_MAX_RESULTS: 30,
+    ARXIV_DAYS_LOOKBACK: 7,
+    FRONTEND_ORIGIN: "http://localhost:5173",
+    LOG_LEVEL: "silent",
+    SOURCES_CONFIG: undefined,
+    AUTO_SEED: "false",
+    RERANK_PROVIDER: "opencode-go",
+    RERANK_MODEL: "deepseek-v4-flash",
+    RERANK_API_KEY: "",
+    RERANK_TOP_N: 25,
+    RERANK_TIMEOUT_MS: 60_000,
+    EXPAND_API_KEY: "",
+    EXPANSIONS_PER_QUERY: 3,
+    EXPAND_TIMEOUT_MS: 45_000,
+    PUBLIC_URL: "http://localhost:5173",
+    GOOGLE_CLIENT_ID: "test-client",
+    GOOGLE_CLIENT_SECRET: "test-secret",
+    ADMIN_EMAILS: "",
+    SIGNUP_ALLOWLIST: "",
+    SESSION_DAYS: 30,
+    AUTH_DEV: "false",
+    TRUST_PROXY: "false",
+    MAX_DOCS_PER_USER: 500,
+    FILES_DIR: "./data/test-files",
+    MAX_FILE_BYTES: 50 * 1024 * 1024,
+    USER_FILE_QUOTA_BYTES: 250 * 1024 * 1024,
+    ...overrides,
+  };
+}
+
+
+/** Create (or reuse) a user directly in the database and return a Cookie header for their session. */
+export function signInCookie(db: Database.Database, email: string): string {
+  const r = findOrCreateUser(db, { provider: "dev", subject: email, email, name: email, avatarUrl: null }, "");
+  if ("denied" in r) throw new Error("denied");
+  return `${SESSION_COOKIE}=${createSession(db, r.userId, 30).token}`;
 }

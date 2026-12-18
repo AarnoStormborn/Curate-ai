@@ -37,7 +37,10 @@ Keep a single deployable: Fastify + TypeScript + SQLite (FTS5, sqlite-vec) + loc
 - Visibility rule, implemented once: `owner_id IS NULL OR owner_id = :viewer`. Apply it to FTS, vector, lists, detail, files, graph and LLM candidates.
 - sqlite-vec picks the top k before joins filter. Give `chunks_vec` a partition key `scope` (`public` or user id), query both scopes and merge.
 - All other user tables carry `user_id`. Another user's resource returns `404`.
-- Required test: two users, every endpoint, no leakage.
+- Required test: two users, every endpoint, no leakage. Built: `tests/isolation.test.ts` covers search in all three modes, list, detail, delete, stats, duplicate URLs, account deletion and export, plus a vector-starvation case.
+- As built: `chunks_vec` has partition key `scope`; a search queries `public` plus the viewer's id and merges. BM25 applies the rule in the same SQL as the match, so a limit can never be consumed by other users' rows. `/api/stats` counts the public corpus only.
+- Everything a user adds through `POST /api/documents` is private and stored as `manual`, whatever it claims. Admins add public content only through `/api/ingest`. A user may keep `MAX_DOCS_PER_USER` (500) private documents.
+- Deleting an account deletes its documents through the repository, because FTS and vector rows are not covered by foreign-key cascades.
 
 ## 4. Data model
 
@@ -63,7 +66,7 @@ Ids are UUID text; times are ISO 8601 UTC; `*` marks a unique constraint. Delete
 | `similar_edges` | user_id, document_a, document_b, score |
 | `jobs`, `usage_counters`, `ingest_runs` | background work, quotas, existing audit |
 
-Migration v2 rebuilds `documents` (the `source_type` CHECK and global `url UNIQUE` must go), maps existing rows to public, and reindexes both indexes. Add only forward migrations.
+Migration numbering as built: v1 retrieval schema, v2 accounts (`users`, `identities`, `sessions`), v3 ownership (below). The v3 migration rebuilds `documents` (the `source_type` CHECK and global `url UNIQUE` must go), maps existing rows to public, and reindexes both indexes. Add only forward migrations.
 
 **Phase 2 readiness:** annotations have stable ids and Markdown bodies; `links` and `taggings` are polymorphic, so a future `kb_pages` type attaches without changing existing tables.
 
@@ -120,6 +123,31 @@ Removing from library keeps annotations. Deleting a private document removes its
 6. Send no cookies or credentials; do not return raw responses or internal error detail to the client.
 7. Never render fetched HTML as is; store extracted text or sanitized HTML. Parse PDFs in a worker with memory and time limits.
 
+**As built (milestone 2, first slice):**
+- `net/safe-fetch.ts` implements the seven rules above, except the PDF worker (no server-side PDF parsing yet). Address checks are in `net/ip.ts`; the fetcher resolves DNS itself, refuses a host if any record is non-public, connects to the address it validated, and re-checks every redirect. Tests cover the address table, redirects to internal hosts, a gzip bomb, stalls, pinning and generic error messages, using a local server with the guard relaxed.
+- `POST /api/documents/url {url, title?}` returns `202 {jobId}`; `GET /api/jobs/:id` reports `queued | running | succeeded | failed` and a result or a user-safe error. Jobs live in SQLite, survive a restart (running jobs return to the queue), run two at a time, and a user may have 5 active. A job is visible only to its creator.
+- Result states: `indexed` (readable text, searchable), `link_only` (reason `pdf`, `no_text`, `blocked` for 401/402/403/429/451, or `arxiv_lookup_failed`), `duplicate`. Not-allowed addresses, odd ports, 404s, timeouts and network errors fail the job and save nothing.
+- arXiv links (abs, pdf, `arXiv:` forms, versions) resolve through the arXiv API with a global gate of one call per 3 seconds. Only title, abstract and authors are stored; the PDF is never fetched. DOIs are recognised and stored in metadata, then the page is fetched like any link. Crossref/OpenAlex lookups for DOIs are part of the discovery slice.
+- Pages are reduced to plain text with Readability; HTML is never stored.
+- A user's own source (matched on the homepage host or a subdomain) is attached to imports via `documents.source_id`.
+- `GET/POST/PATCH/DELETE /api/sources`: name, homepage, type, paid flag, access route, proxy prefix (https only), cost, currency, billing period, renewal date, notes. Unknown fields are rejected, so no `password` can be posted, and notes that look like `password: ...`, `token = ...` are refused. Capped at 200 per user.
+- Still to do in milestone 2: discovery and import from OpenAlex and arXiv search, and choosing a document's source manually.
+
+### As built: milestone 3 (reading), first slice
+
+- **Files.** `FileStore` interface (`src/storage/file-store.ts`) with a local-disk implementation; keys are `<userId>/<uuid>`, validated so nothing escapes the root. Uploads stream to a temp file, are checked for `%PDF-` magic bytes and size, then renamed into place; any failure leaves nothing behind. Config: `FILES_DIR`, `MAX_FILE_BYTES` (50 MB), `USER_FILE_QUOTA_BYTES` (250 MB, lower than the 1 GB first drafted).
+- **Endpoints.** `POST /api/documents/upload` (title field optional, sent before the file), `POST /api/documents/:id/file` (attach to your own link-only document, once), `GET /api/files/:id` (owner only, `Range` support, `nosniff`, sandbox CSP, private cache), `DELETE /api/files/:id`, `GET /api/me/usage`, `GET /api/documents/:id/reader` (`pdf` from own upload or arXiv, `text`, or `external`, plus resume position). Same file twice for one user returns 409; different users never share blobs. Uploaded PDFs are searchable by title only (no text extraction yet).
+- **Library.** Migration v5: `files`, `library_items`, `reading_days`, `progress_events`. `GET/PUT/PATCH/DELETE /api/library...`, `POST /api/library/:id/progress` (heartbeat) and `/reset`. Percent never decreases; first event moves unread to reading; 90% finishes; a manual status sticks; link-only items have no percent; time counts once per `eventId`.
+- Deleting a document or an account removes the file blobs after the rows.
+
+### As built: milestone 4 (notes), first slice
+
+- **Annotations** (migration v6): `highlight` (anchor required, text optional), `note` (text required, anchor optional), `bookmark` (anchor, no text), and one level of replies (`parentId`, a note with no anchor under a highlight or note on the same document). Deleting a parent deletes its replies. Kind and anchor never change; text and colour can.
+- **Endpoints:** `GET /api/documents/:id/annotations` (ordered by page, replies under their parent), `GET /api/annotations?q=&documentId=&kind=&limit=&offset=` (ranked full-text search over note text and highlighted quotes, or newest first), `POST/GET/PATCH/DELETE /api/annotations[/:id]`.
+- **Privacy:** every query is scoped to the author; other people's annotations are 404. Annotating needs a document you can see. The search index (`annotations_fts`, stemmed) is kept in step by SQL triggers, so edits, deletes, cascades from document or account deletion, and removal never leave stale entries. Included in the data export. Limit 5,000 per user, 120 writes/min.
+- **Still to do in milestone 4:** tags, collections, links between documents, and tag filters on note search.
+
+
 ## 8. PDFs and licensing
 
 - **arXiv:** its API terms prohibit hosting e-prints unless the license permits. The reader loads the PDF in the browser directly from `arxiv.org` (it currently sends `access-control-allow-origin: *`), linking the abstract page. No server proxy or cache. The server may extract text for search; whether it may keep that full text is an open decision, so default to metadata and abstract only.
@@ -154,6 +182,10 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 4. **Notes:** annotations, tags, collections, note search.
 5. **Graph and workbench:** edges, graph and dashboard endpoints.
 6. **Launch:** quotas, rate limits, export and account deletion, backups (SQLite plus files), privacy notice.
+
+**Built so far in milestone 1:** auth and sessions, ownership and the visibility rule (migration v3), locked write routes, BM25 fix, and rate limits on sign-in (20/min per IP), search (120/min) and document writes (30/min). Set `TRUST_PROXY=true` behind a reverse proxy so limits see client IPs. Rate limits are in memory per process, fine for the single-instance deployment this spec assumes.
+
+**BM25 fix, as built:** queries drop stopwords and OR the remaining terms (at most 12) instead of AND-ing every word. On the bundled gold set BM25-only recall@10 went from 0.481 to 1.000 and MRR from 0.481 to 0.972; hybrid MRR 0.975 to 0.981. The set is small (27 queries), so re-check on real data.
 
 ## 12. Open decisions
 
@@ -191,3 +223,10 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 **Quality.** Extend the evaluation harness with a gold set for related-paper pairs and track recall and MRR as for search. Compare the current model with a scientific-paper model before launch; do not switch without re-running the numbers.
 
 **Cost.** Embedding runs on our own CPU. Cap library size and uploaded text length per user so a bulk upload cannot saturate the job queue.
+
+### API contract with the app (reconciled)
+
+The app parses every response with the schemas in `packages/shared/src/schemas.ts`, so those are the contract; `tests/contract.test.ts` feeds real backend responses through them. Single objects are returned as the object itself (sources, annotations); lists are wrapped (`{sources}`, `{annotations}`, `{items}`). `GET /documents/:id/reader` returns `{document, mode, pdfUrl?, fileId?, text?, lastPosition, pagesRead, percent, status}` (uploads use a same-origin `pdfUrl`). `GET /jobs/:id` returns `{id, status: queued|running|done|failed, documentId?, error?, result?}`. The backend's stricter write schemas keep their own names (`SourceWrite`, `AnnotationWrite`, `SourceRecord`, `LibraryEntry`, `JobState`).
+
+**Called by the app but not built yet:** `GET /workbench`, `GET /graph`, `POST /links`, `GET /documents/:id/related`, `GET /recommendations/next`, `GET /documents/:id/tag-suggestions`, `POST /documents/:id/tags`, and note search as `GET /search?scope=notes` (the backend has `GET /annotations?q=`; the app expects `{results:[{annotationId, documentId, title, page, quote, text}]}`). Milestones 4 (tags, links) and 5 (graph, workbench, recommendations).
+

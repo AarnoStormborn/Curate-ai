@@ -19,6 +19,29 @@ const EnvSchema = z.object({
   /** Seed the bundled corpus automatically when the index is empty (set false to disable). */
   AUTO_SEED: z.enum(["true", "false"]).default("true"),
 
+  // Accounts and sign-in.
+  /** Public origin users reach the app at (the OAuth redirect is PUBLIC_URL + /api/auth/google/callback). */
+  PUBLIC_URL: z.string().default("http://localhost:5173"),
+  GOOGLE_CLIENT_ID: z.string().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().default(""),
+  /** Comma-separated emails that are admins (only honoured for verified emails). */
+  ADMIN_EMAILS: z.string().default(""),
+  /** Comma-separated emails allowed to create an account. Empty = open sign-up. */
+  SIGNUP_ALLOWLIST: z.string().default(""),
+  /** Set true when running behind a reverse proxy, so rate limits see the real client IP. */
+  TRUST_PROXY: z.enum(["true", "false"]).default("false"),
+  /** Most private documents one user may keep. */
+  MAX_DOCS_PER_USER: z.coerce.number().int().min(1).default(500),
+  /** Where uploaded files live. Relative paths resolve against the backend package. */
+  FILES_DIR: z.string().default("./data/files"),
+  /** Largest single upload, in bytes (default 50 MB). */
+  MAX_FILE_BYTES: z.coerce.number().int().min(1).default(50 * 1024 * 1024),
+  /** Total upload storage one user may use, in bytes (default 250 MB). */
+  USER_FILE_QUOTA_BYTES: z.coerce.number().int().min(0).default(250 * 1024 * 1024),
+  SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** Enables POST /api/auth/dev-login. Refused unless the server is bound to a loopback address. */
+  AUTH_DEV: z.enum(["true", "false"]).default("false"),
+
   // LLM reranking (pi SDK agent stage).
   RERANK_PROVIDER: z.string().default("opencode-go"),
   RERANK_MODEL: z.string().default("deepseek-v4-flash"),
@@ -56,5 +79,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     DATABASE_PATH:
       parsed.DATABASE_PATH === ":memory:" ? ":memory:" : toAbsolute(root, parsed.DATABASE_PATH),
     HF_CACHE: toAbsolute(root, parsed.HF_CACHE),
+    FILES_DIR: toAbsolute(root, parsed.FILES_DIR),
   };
 }

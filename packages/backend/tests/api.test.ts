@@ -1,37 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createTestDb, MockEmbedder } from "./helpers.js";
+import { createTestDb, MockEmbedder, signInCookie, testConfig } from "./helpers.js";
 import { buildApp } from "../src/app.js";
 import { createSearchService } from "../src/retrieval/search.js";
 import { createIngestService } from "../src/services/ingest.js";
 import { createMockReranker } from "../src/llm/rerank.js";
 import { createMockExpander } from "../src/llm/expand.js";
-import type { Config } from "../src/config.js";
-
-function testConfig(): Config {
-  return {
-    HOST: "127.0.0.1",
-    PORT: 4000,
-    DATABASE_PATH: ":memory:",
-    EMBEDDING_MODEL: "mock",
-    EMBEDDING_DIM: 384,
-    HF_CACHE: "./data/hf-cache",
-    INGEST_SOURCES: "arxiv,rss,reddit",
-    ARXIV_MAX_RESULTS: 30,
-    ARXIV_DAYS_LOOKBACK: 7,
-    FRONTEND_ORIGIN: "http://localhost:5173",
-    LOG_LEVEL: "silent",
-    SOURCES_CONFIG: undefined,
-    AUTO_SEED: "false",
-    RERANK_PROVIDER: "opencode-go",
-    RERANK_MODEL: "deepseek-v4-flash",
-    RERANK_API_KEY: "",
-    RERANK_TOP_N: 25,
-    RERANK_TIMEOUT_MS: 60_000,
-    EXPAND_API_KEY: "",
-    EXPANSIONS_PER_QUERY: 3,
-    EXPAND_TIMEOUT_MS: 45_000,
-  };
-}
 
 async function buildTestApp(withStages = false) {
   const db = createTestDb();
@@ -44,8 +17,14 @@ async function buildTestApp(withStages = false) {
       : {}),
   });
   const ingest = createIngestService(db, embedder, testConfig());
-  const app = buildApp({ db, embedder, search, ingest, config: testConfig(), logger: false });
+  const config = testConfig({ ADMIN_EMAILS: "admin@example.com" });
+  const app = buildApp({ db, embedder, search, ingest, config, logger: false });
   await app.ready();
+  // These tests exercise the API itself, so every request is made by a signed-in admin.
+  const cookie = signInCookie(db, "admin@example.com");
+  const inject = app.inject.bind(app) as (opts: object) => unknown;
+  app.inject = ((opts: { headers?: object }) =>
+    inject({ ...opts, headers: { cookie, ...opts.headers } })) as typeof app.inject;
   return { app, db, embedder };
 }
 
