@@ -15,6 +15,9 @@ import { registerAuth } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
 import { createGoogleClient, type GoogleClient } from "./auth/google.js";
 import { jobRoutes } from "./routes/jobs.js";
+import { fileRoutes } from "./routes/files.js";
+import { readingRoutes } from "./routes/reading.js";
+import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
 import { createSafeFetch, type SafeFetch } from "./net/safe-fetch.js";
 import { createJobRunner, type JobRunner } from "./services/jobs.js";
@@ -31,6 +34,8 @@ export interface AppDeps {
   google?: GoogleClient;
   /** Override the SSRF-safe fetcher (tests). */
   safeFetch?: SafeFetch;
+  /** Override where uploaded files are stored (tests). */
+  files?: FileStore;
   /** Override the job runner (tests). */
   jobs?: JobRunner;
   /** Spacing between arXiv API calls. Default 3s, as its terms ask. */
@@ -61,7 +66,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // The passwordless dev sign-in is only ever available on a loopback-bound server.
   const loopback = ["127.0.0.1", "::1", "localhost"].includes(deps.config.HOST);
   const devLogin = deps.config.AUTH_DEV === "true" && loopback;
-  void app.register(authRoutes, { db: deps.db, config: deps.config, google, devLogin });
+  void app.register(authRoutes, { db: deps.db, config: deps.config, google, devLogin, files: deps.files ?? createLocalFileStore(deps.config.FILES_DIR) });
 
   void app.register(healthRoutes);
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });
@@ -84,7 +89,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     );
   app.addHook("onClose", async () => jobs.close());
 
-  void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, jobs });
+  const files = deps.files ?? createLocalFileStore(deps.config.FILES_DIR);
+  void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, jobs, files });
+  void app.register(fileRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, files });
+  void app.register(readingRoutes, { db: deps.db });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });
   void app.register(ingestRoutes, { ingest: deps.ingest });

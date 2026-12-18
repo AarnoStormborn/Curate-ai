@@ -131,7 +131,15 @@ Removing from library keeps annotations. Deleting a private document removes its
 - Pages are reduced to plain text with Readability; HTML is never stored.
 - A user's own source (matched on the homepage host or a subdomain) is attached to imports via `documents.source_id`.
 - `GET/POST/PATCH/DELETE /api/sources`: name, homepage, type, paid flag, access route, proxy prefix (https only), cost, currency, billing period, renewal date, notes. Unknown fields are rejected, so no `password` can be posted, and notes that look like `password: ...`, `token = ...` are refused. Capped at 200 per user.
-- Still to do in milestone 2: discovery and import from OpenAlex and arXiv search, `POST /documents/upload` with file storage and quotas, and choosing a document's source manually.
+- Still to do in milestone 2: discovery and import from OpenAlex and arXiv search, and choosing a document's source manually.
+
+### As built: milestone 3 (reading), first slice
+
+- **Files.** `FileStore` interface (`src/storage/file-store.ts`) with a local-disk implementation; keys are `<userId>/<uuid>`, validated so nothing escapes the root. Uploads stream to a temp file, are checked for `%PDF-` magic bytes and size, then renamed into place; any failure leaves nothing behind. Config: `FILES_DIR`, `MAX_FILE_BYTES` (50 MB), `USER_FILE_QUOTA_BYTES` (250 MB, lower than the 1 GB first drafted).
+- **Endpoints.** `POST /api/documents/upload` (title field optional, sent before the file), `POST /api/documents/:id/file` (attach to your own link-only document, once), `GET /api/files/:id` (owner only, `Range` support, `nosniff`, sandbox CSP, private cache), `DELETE /api/files/:id`, `GET /api/me/usage`, `GET /api/documents/:id/reader` (`pdf` from own upload or arXiv, `text`, or `external`, plus resume position). Same file twice for one user returns 409; different users never share blobs. Uploaded PDFs are searchable by title only (no text extraction yet).
+- **Library.** Migration v5: `files`, `library_items`, `reading_days`, `progress_events`. `GET/PUT/PATCH/DELETE /api/library...`, `POST /api/library/:id/progress` (heartbeat) and `/reset`. Percent never decreases; first event moves unread to reading; 90% finishes; a manual status sticks; link-only items have no percent; time counts once per `eventId`.
+- Deleting a document or an account removes the file blobs after the rows.
+
 
 ## 8. PDFs and licensing
 

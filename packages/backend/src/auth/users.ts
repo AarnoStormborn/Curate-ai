@@ -80,5 +80,9 @@ export function exportUser(db: Database.Database, userId: string): Record<string
   const sources = db
     .prepare("SELECT name, homepage_url, type, is_paid, access_via, cost_amount, cost_currency, billing_period, renews_on, notes FROM sources WHERE user_id = ?")
     .all(userId);
-  return { user, identities, sessions, documents, sources };
+  const library = db
+    .prepare("SELECT document_id, saved_at, status, percent, last_position, seconds_read, started_at, finished_at, last_read_at FROM library_items WHERE user_id = ?")
+    .all(userId);
+  const files = db.prepare("SELECT id, document_id, bytes, mime, original_name, created_at FROM files WHERE user_id = ?").all(userId);
+  return { user, identities, sessions, documents, sources, library, files };
 }

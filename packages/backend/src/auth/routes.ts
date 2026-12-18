@@ -8,6 +8,8 @@ import { newCodeVerifier, type GoogleClient } from "./google.js";
 import { clearSessionCookie, isSecure, requireUser, setSessionCookie } from "./plugin.js";
 import { SESSION_COOKIE, createSession, deleteSession, randomToken } from "./sessions.js";
 import { deleteUser, exportUser, findOrCreateUser } from "./users.js";
+import { storageKeysForUser } from "../db/files.js";
+import type { FileStore } from "../storage/file-store.js";
 
 interface AuthRouteOptions {
   db: Database.Database;
@@ -15,6 +17,7 @@ interface AuthRouteOptions {
   google: GoogleClient;
   /** Enable the passwordless dev sign-in. Only ever true for a loopback-bound dev server. */
   devLogin: boolean;
+  files: FileStore;
 }
 
 const STATE_COOKIE = "oauth_state";
@@ -110,7 +113,9 @@ export function authRoutes(app: FastifyInstance, opts: AuthRouteOptions): void {
   app.get("/api/me/export", { preHandler: requireUser }, async (req) => exportUser(db, req.user!.id));
 
   app.delete("/api/me", { preHandler: requireUser }, async (req, reply) => {
+    const keys = storageKeysForUser(db, req.user!.id);
     deleteUser(db, req.user!.id);
+    await Promise.all(keys.map((k) => opts.files.delete(k).catch((err) => req.log.warn({ err }, "could not remove file blob"))));
     clearSessionCookie(reply, config);
     return reply.code(204).send();
   });

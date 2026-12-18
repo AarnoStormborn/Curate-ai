@@ -7,6 +7,8 @@ import { ZodValidationError } from "../app.js";
 import { requireUser } from "../auth/plugin.js";
 import { indexDocument } from "../retrieval/indexer.js";
 import type { JobRunner } from "../services/jobs.js";
+import { storageKeysForDocument } from "../db/files.js";
+import type { FileStore } from "../storage/file-store.js";
 import {
   countOwnedDocuments,
   deleteDocument,
@@ -21,6 +23,7 @@ interface DocumentOptions {
   embedder: Embedder;
   config: Config;
   jobs: JobRunner;
+  files: FileStore;
 }
 
 /** Imports fetch from the network, so each user may have only a few running at once. */
@@ -94,7 +97,10 @@ export function documentRoutes(app: FastifyInstance, opts: DocumentOptions): voi
       void reply.code(403).send({ error: "forbidden" });
       return;
     }
+    // Rows first, then the files they pointed to. A leftover blob is only wasted space; a dangling row would be a broken document.
+    const keys = storageKeysForDocument(opts.db, id);
     deleteDocument(opts.db, id);
+    await Promise.all(keys.map((k) => opts.files.delete(k).catch((err) => req.log.warn({ err }, "could not remove file blob"))));
     void reply.code(204);
     return;
   });
