@@ -46,14 +46,23 @@ export function createSearchService(
   let warnedRerankFallback = false;
   let warnedExpandFallback = false;
   const docById = new Map<string, Record<string, unknown>>();
+  const MAX_CACHED_DOCS = 2000;
+  // Rows are re-read on every call, so an edited title or a deleted document is never served stale.
+  // The map only shares them between the steps of one search, and drops its oldest entries past a cap.
   const loadDocs = (ids: string[]): void => {
-    const fresh = ids.filter((id) => !docById.has(id));
-    if (fresh.length === 0) return;
-    const placeholders = fresh.map(() => "?").join(",");
+    if (ids.length === 0) return;
+    const placeholders = ids.map(() => "?").join(",");
     const rows = db
       .prepare(`SELECT * FROM documents WHERE id IN (${placeholders})`)
-      .all(...fresh) as Array<Record<string, unknown>>;
-    for (const row of rows) docById.set(row.id as string, row);
+      .all(...ids) as Array<Record<string, unknown>>;
+    const found = new Set<string>();
+    for (const row of rows) {
+      docById.delete(row.id as string);
+      docById.set(row.id as string, row);
+      found.add(row.id as string);
+    }
+    for (const id of ids) if (!found.has(id)) docById.delete(id);
+    while (docById.size > MAX_CACHED_DOCS) docById.delete(docById.keys().next().value as string);
   };
 
   function buildSnippet(

@@ -7,6 +7,7 @@ import { requireUser } from "../auth/plugin.js";
 import { countOwnedDocuments, getDocumentOwner } from "../db/repo.js";
 import { deleteFileRow, findFileByHash, getFileForDocument, getOwnFile, insertFile, usedBytes } from "../db/files.js";
 import { indexDocument } from "../retrieval/indexer.js";
+import type { JobRunner } from "../services/jobs.js";
 import { FileStoreError, newStorageKey, type FileStore } from "../storage/file-store.js";
 
 interface FileRouteOptions {
@@ -14,6 +15,7 @@ interface FileRouteOptions {
   embedder: Embedder;
   config: Config;
   files: FileStore;
+  jobs: JobRunner;
 }
 
 const UPLOAD_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
@@ -48,7 +50,11 @@ export function parseRange(header: string | undefined, size: number): { start: n
 }
 
 export async function fileRoutes(app: FastifyInstance, opts: FileRouteOptions): Promise<void> {
-  const { db, config, files } = opts;
+  const { db, config, files, jobs } = opts;
+  const queueExtract = (userId: string, documentId: string): void => {
+    // Searchable text is a bonus: the upload has already succeeded, so a full queue is not an error.
+    if (jobs.countActive(userId) < 5) jobs.enqueue("extract-text", userId, { documentId });
+  };
   await app.register(multipart, { limits: { fileSize: config.MAX_FILE_BYTES + 1, files: 1, fields: 5, fieldSize: 2000, parts: 8 } });
 
   /**
@@ -106,13 +112,14 @@ export async function fileRoutes(app: FastifyInstance, opts: FileRouteOptions): 
     const out = await receive(req, reply, null, async (title, originalName) => {
       const r = await indexDocument(
         db, opts.embedder,
-        // Searchable by title until text extraction exists; the PDF itself is read in the viewer.
+        // Searchable by title at first; a background job adds the text once the PDF has been read.
         { title, url: null, source: "Upload", sourceType: "manual", summary: null, content: title, tags: [], metadata: { kind: "paper", originalName } },
         userId,
       );
       return r.documentId;
     });
     if (!out) return reply;
+    queueExtract(userId, out.documentId);
     return reply.code(201).send({ documentId: out.documentId, fileId: out.file.id, bytes: out.file.bytes });
   });
 
@@ -124,7 +131,18 @@ export async function fileRoutes(app: FastifyInstance, opts: FileRouteOptions): 
     if (getFileForDocument(db, userId, id)) return reply.code(409).send({ error: "already_has_file" });
     const out = await receive(req, reply, id, async () => id);
     if (!out) return reply;
+    queueExtract(userId, id);
     return reply.code(201).send({ documentId: id, fileId: out.file.id, bytes: out.file.bytes });
+  });
+
+  // Read the text of one of your uploaded PDFs again (older uploads, or after a failure).
+  app.post("/api/documents/:id/extract", { preHandler: requireUser, ...UPLOAD_LIMIT }, async (req, reply) => {
+    const userId = req.user!.id;
+    const id = (req.params as { id: string }).id;
+    if (getDocumentOwner(db, id) !== userId) return reply.code(404).send({ error: "not_found" });
+    if (!getFileForDocument(db, userId, id)) return reply.code(409).send({ error: "no_file" });
+    if (jobs.countActive(userId) >= 5) return reply.code(429).send({ error: "too_many_jobs" });
+    return reply.code(202).send({ jobId: jobs.enqueue("extract-text", userId, { documentId: id }) });
   });
 
   // Serve a file to its owner only. Same origin as the app, with range support for the PDF viewer.

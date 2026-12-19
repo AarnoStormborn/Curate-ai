@@ -22,6 +22,9 @@ import { organizeRoutes } from "./routes/organize.js";
 import { insightRoutes } from "./routes/insights.js";
 import { discoverRoutes } from "./routes/discover.js";
 import { collectionRoutes } from "./routes/collections.js";
+import { privacyRoutes } from "./routes/privacy.js";
+import { extractPdfText, type PdfExtractor } from "./pdf/extract.js";
+import { extractDocumentText } from "./services/extract.js";
 import { importDiscovery, type DiscoveryDeps } from "./services/discovery.js";
 import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
@@ -44,6 +47,8 @@ export interface AppDeps {
   files?: FileStore;
   /** Override the job runner (tests). */
   jobs?: JobRunner;
+  /** Reads text out of a PDF. Defaults to a sandboxed worker thread; tests pass a stub. */
+  pdfExtractor?: PdfExtractor;
   /** Spacing between arXiv API calls. Default 3s, as its terms ask. */
   arxivIntervalMs?: number;
 }
@@ -74,7 +79,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const devLogin = deps.config.AUTH_DEV === "true" && loopback;
   void app.register(authRoutes, { db: deps.db, config: deps.config, google, devLogin, files: deps.files ?? createLocalFileStore(deps.config.FILES_DIR) });
 
-  void app.register(healthRoutes);
+  void app.register(healthRoutes, { db: deps.db });
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });
   void app.register(searchRoutes, { search: deps.search, db: deps.db });
   const safeFetch = deps.safeFetch ?? createSafeFetch();
@@ -82,6 +87,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const discoveryDeps: DiscoveryDeps = {
     db: deps.db, embedder: deps.embedder, safeFetch, arxivGate, mailto: deps.config.OPENALEX_MAILTO, maxDocsPerUser: deps.config.MAX_DOCS_PER_USER,
   };
+  const files = deps.files ?? createLocalFileStore(deps.config.FILES_DIR);
+  const pdfExtractor = deps.pdfExtractor ?? extractPdfText;
   const jobs =
     deps.jobs ??
     createJobRunner(
@@ -93,6 +100,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
             ctx.userId!,
             payload as { url: string; title?: string },
           ),
+        "extract-text": (payload, ctx) =>
+          extractDocumentText({ db: deps.db, embedder: deps.embedder, files, extractor: pdfExtractor }, ctx.userId!, (payload as { documentId: string }).documentId),
         "import-discovery": (payload, ctx) =>
           importDiscovery(discoveryDeps, ctx.userId!, payload as { provider: "openalex" | "arxiv"; externalId: string }),
       },
@@ -100,14 +109,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     );
   app.addHook("onClose", async () => jobs.close());
 
-  const files = deps.files ?? createLocalFileStore(deps.config.FILES_DIR);
   void app.register(documentRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, jobs, files });
-  void app.register(fileRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, files });
+  void app.register(fileRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, files, jobs });
   void app.register(readingRoutes, { db: deps.db });
   void app.register(annotationRoutes, { db: deps.db });
   void app.register(organizeRoutes, { db: deps.db });
   void app.register(insightRoutes, { db: deps.db });
   void app.register(collectionRoutes, { db: deps.db });
+  void app.register(privacyRoutes, { contact: deps.config.CONTACT_EMAIL });
   void app.register(discoverRoutes, { deps: discoveryDeps, jobs });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });

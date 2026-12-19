@@ -35,6 +35,8 @@ const EnvSchema = z.object({
   /** Where uploaded files live. Relative paths resolve against the backend package. */
   /** Optional contact email sent to OpenAlex to join its faster "polite" pool. Never set by default. */
   OPENALEX_MAILTO: z.string().default(""),
+  /** Shown in the privacy notice as the address for questions and takedown requests. */
+  CONTACT_EMAIL: z.string().default(""),
   FILES_DIR: z.string().default("./data/files"),
   /** Largest single upload, in bytes (default 50 MB). */
   MAX_FILE_BYTES: z.coerce.number().int().min(1).default(50 * 1024 * 1024),

@@ -6,14 +6,29 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
-    container_name: curate-backend
     restart: unless-stopped
+    # Published on this machine only; put a reverse proxy in front of it to expose it.
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-4000}:4000"
     environment:
       DATABASE_PATH: /app/data/curate.db
+      FILES_DIR: /app/data/files
       HF_CACHE: /app/data/hf-cache
       PORT: 4000
       HOST: 0.0.0.0
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Where people reach the app (the Google redirect URI is PUBLIC_URL + /api/auth/google/callback).
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
+      # Set true once a reverse proxy sits in front, so rate limits see real client addresses.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Sign-in stays off until both Google values are set. Never set AUTH_DEV on a reachable server.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SIGNUP_ALLOWLIST: ${SIGNUP_ALLOWLIST:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      OPENALEX_MAILTO: ${OPENALEX_MAILTO:-}
       # LLM reranking (pi SDK): pass a key for containers; local dev uses ~/.pi/agent login
       RERANK_PROVIDER: ${RERANK_PROVIDER:-opencode-go}
       RERANK_MODEL: ${RERANK_MODEL:-deepseek-v4-flash}
@@ -24,6 +39,8 @@ services:
       # EMBEDDING_DIM: 384
     volumes:
       - curate-data:/app/data
+      # Backups go on their own volume. Copy it off this machine as well.
+      - curate-backups:/app/backups
     networks:
       - curate-net
 
@@ -31,7 +48,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
-    container_name: curate-frontend
     restart: unless-stopped
     depends_on:
       - backend
@@ -46,4 +62,6 @@ networks:
 
 volumes:
   curate-data:
+    driver: local
+  curate-backups:
     driver: local
