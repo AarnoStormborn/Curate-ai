@@ -20,6 +20,8 @@ import { readingRoutes } from "./routes/reading.js";
 import { annotationRoutes } from "./routes/annotations.js";
 import { organizeRoutes } from "./routes/organize.js";
 import { insightRoutes } from "./routes/insights.js";
+import { discoverRoutes } from "./routes/discover.js";
+import { importDiscovery, type DiscoveryDeps } from "./services/discovery.js";
 import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
 import { createSafeFetch, type SafeFetch } from "./net/safe-fetch.js";
@@ -76,6 +78,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(searchRoutes, { search: deps.search, db: deps.db });
   const safeFetch = deps.safeFetch ?? createSafeFetch();
   const arxivGate = createGate(deps.arxivIntervalMs ?? 3000);
+  const discoveryDeps: DiscoveryDeps = {
+    db: deps.db, embedder: deps.embedder, safeFetch, arxivGate, mailto: deps.config.OPENALEX_MAILTO, maxDocsPerUser: deps.config.MAX_DOCS_PER_USER,
+  };
   const jobs =
     deps.jobs ??
     createJobRunner(
@@ -87,6 +92,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
             ctx.userId!,
             payload as { url: string; title?: string },
           ),
+        "import-discovery": (payload, ctx) =>
+          importDiscovery(discoveryDeps, ctx.userId!, payload as { provider: "openalex" | "arxiv"; externalId: string }),
       },
       { log: (m, e) => app.log.error({ err: e }, m) },
     );
@@ -99,6 +106,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(annotationRoutes, { db: deps.db });
   void app.register(organizeRoutes, { db: deps.db });
   void app.register(insightRoutes, { db: deps.db });
+  void app.register(discoverRoutes, { deps: discoveryDeps, jobs });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });
   void app.register(ingestRoutes, { ingest: deps.ingest });

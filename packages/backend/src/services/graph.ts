@@ -8,8 +8,8 @@ export const SIMILAR_MIN = 0.6;
 const SIMILAR_PER_NODE = 5;
 const GROUP_CAP = 30; // a tag or author shared by more documents than this adds no signal and many pairs
 
-export type EdgeKind = "similar" | "tag" | "author" | "link";
-export const EDGE_KINDS: EdgeKind[] = ["similar", "tag", "author", "link"];
+export type EdgeKind = "similar" | "tag" | "author" | "link" | "cites";
+export const EDGE_KINDS: EdgeKind[] = ["cites", "similar", "tag", "author", "link"];
 
 interface NodeRow {
   id: string; title: string; metadata: string; published_at: string | null;
@@ -83,6 +83,23 @@ export function buildGraph(db: Database.Database, userId: string, o: GraphOption
     else weights.set(k, { source: a < b ? a : b, target: a < b ? b : a, type, weight });
   };
 
+  if (o.types.includes("cites")) {
+    // Imported papers carry the OpenAlex ids they cite. An edge points from the citing paper to the cited one,
+    // and only appears when both are in the graph.
+    const byOpenAlex = new Map<string, string>();
+    for (const r of rows) {
+      const oa = (JSON.parse(r.metadata) as { openalexId?: unknown }).openalexId;
+      if (typeof oa === "string") byOpenAlex.set(oa, r.id);
+    }
+    for (const r of rows) {
+      const refs = (JSON.parse(r.metadata) as { references?: unknown }).references;
+      if (!Array.isArray(refs)) continue;
+      for (const ref of refs) {
+        const target = typeof ref === "string" ? byOpenAlex.get(ref) : undefined;
+        if (target && target !== r.id) weights.set(`cites\u0001${r.id}\u0001${target}`, { source: r.id, target, type: "cites", weight: 1 });
+      }
+    }
+  }
   if (o.types.includes("similar")) {
     const vecs = documentVectors(db, ids);
     for (const [id, v] of vecs) {

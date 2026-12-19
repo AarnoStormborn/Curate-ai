@@ -131,7 +131,7 @@ Removing from library keeps annotations. Deleting a private document removes its
 - Pages are reduced to plain text with Readability; HTML is never stored.
 - A user's own source (matched on the homepage host or a subdomain) is attached to imports via `documents.source_id`.
 - `GET/POST/PATCH/DELETE /api/sources`: name, homepage, type, paid flag, access route, proxy prefix (https only), cost, currency, billing period, renewal date, notes. Unknown fields are rejected, so no `password` can be posted, and notes that look like `password: ...`, `token = ...` are refused. Capped at 200 per user.
-- Still to do in milestone 2: discovery and import from OpenAlex and arXiv search, and choosing a document's source manually.
+- Still to do in milestone 2: choosing a document's source manually. (Discovery is built; see below.)
 
 ### As built: milestone 3 (reading), first slice
 
@@ -241,4 +241,13 @@ Migration v7 adds `tags`, `taggings`, `links` and a `document_vectors` cache. Po
 - **Suggestions** (embeddings only): `GET /documents/:id/related` (public plus your own, at least 0.5), `GET /recommendations/next` (unread library paper nearest your weighted interest, with `because`; nothing under 3 library papers or when no explanation exists), `GET /documents/:id/tag-suggestions` (tags with at least two votes among your 10 most similar tagged papers), and `novelty` on search results for signed-in users with 3+ library papers.
 - **Note search** `GET /search?scope=notes&q=` returns `{results:[{annotationId, documentId, title, page, quote, text}]}` from the private annotation index (keyword match; no note embeddings yet).
 - Still to do: collections, `cites` edges and OpenAlex/arXiv discovery, backups and the privacy notice (milestone 6).
+
+### As built: discovery (milestone 2)
+
+- **Search** `GET /api/discover?q=&provider=openalex|arxiv&limit=` (signed in; 2-200 characters; up to 20 per provider; 30/min). OpenAlex and arXiv are asked in parallel. One provider failing still shows the other's results with `errors: [{provider, message}]`; both failing is a 502. A paper in both appears once, as the OpenAlex record (it has citations and references). Each result carries `savedDocumentId` when you already imported it. arXiv queries are reduced to plain words (`all:a AND all:b`), so they cannot carry arXiv query syntax.
+- **Import** `POST /api/discover/import {provider, externalId}` returns 202 `{jobId}`; poll `/api/jobs/:id` as with add-by-link. The record is fetched again by id from the provider and never taken from the client, ids are validated per provider, and the body rejects any other field. OpenAlex imports store title, abstract, authors, DOI, a freely available PDF link and the list of works it cites; a paper with no abstract is saved as a link and opens externally. arXiv imports go through the existing link importer. Duplicates return your existing copy.
+- **Cache** (migration v8): successful provider answers are kept for 24 hours (a single work for 7 days) in `external_cache`, shared between users because it is public data, keyed by a hash so searches are not stored readable, capped at 5,000 entries. Failures are never cached.
+- **Graph** now has `cites` edges: from a paper to each paper it cites, when both are in the graph.
+- **Privacy:** only the search words go to OpenAlex and arXiv, with no user identity, session or email. `OPENALEX_MAILTO` is an optional operator contact address for OpenAlex's faster pool and is unset by default. The privacy notice should say that search words are sent to those two services.
+- **Limits:** 5 import jobs in flight per user, the existing 500 documents per user, arXiv calls spaced 3 seconds apart.
 
