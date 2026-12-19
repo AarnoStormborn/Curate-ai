@@ -18,6 +18,8 @@ import { jobRoutes } from "./routes/jobs.js";
 import { fileRoutes } from "./routes/files.js";
 import { readingRoutes } from "./routes/reading.js";
 import { annotationRoutes } from "./routes/annotations.js";
+import { organizeRoutes } from "./routes/organize.js";
+import { insightRoutes } from "./routes/insights.js";
 import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
 import { createSafeFetch, type SafeFetch } from "./net/safe-fetch.js";
@@ -71,7 +73,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   void app.register(healthRoutes);
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });
-  void app.register(searchRoutes, { search: deps.search });
+  void app.register(searchRoutes, { search: deps.search, db: deps.db });
   const safeFetch = deps.safeFetch ?? createSafeFetch();
   const arxivGate = createGate(deps.arxivIntervalMs ?? 3000);
   const jobs =
@@ -95,6 +97,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(fileRoutes, { db: deps.db, embedder: deps.embedder, config: deps.config, files });
   void app.register(readingRoutes, { db: deps.db });
   void app.register(annotationRoutes, { db: deps.db });
+  void app.register(organizeRoutes, { db: deps.db });
+  void app.register(insightRoutes, { db: deps.db });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });
   void app.register(ingestRoutes, { ingest: deps.ingest });

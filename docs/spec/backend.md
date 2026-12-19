@@ -209,7 +209,7 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 | Search by meaning | Existing hybrid (BM25 + vector + RRF) over documents; same for the user's own notes | `GET /search?scope=notes` |
 | Related papers | Nearest neighbours of the document vector among public documents and the viewer's own | `GET /documents/:id/related` |
 | Read next | Score each unread library item by cosine to the viewer's *interest vector* (below), plus a small boost for recently added | `GET /recommendations/next` |
-| New to you | For a search result, the highest cosine to any library document: above 0.75 "familiar", below 0.45 "new territory" (start values, tune with data). Compares similarity only, so it cannot say what is new | field `novelty` on search results |
+| New to you | For a search result, the highest cosine to any library document: above 0.60 "familiar", below 0.35 "new territory" (re-centred on the seed set, where pairwise cosine peaks near 0.68 with a median near 0.35; re-measure on real libraries). Compares similarity only, so it cannot say what is new | field `novelty` on search results |
 | Suggested tags | Vote among the viewer's most similar tagged documents; show tags with at least two votes | `GET /documents/:id/tag-suggestions` |
 
 **Interest vector.** Weighted mean of the viewer's document vectors: finished and highlighted papers count most, started papers less, saved-only least; each weight decays with a 60-day half-life. Computed on demand per user (a few hundred vectors at most), or cached and invalidated when progress or annotations change.
@@ -229,4 +229,16 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 The app parses every response with the schemas in `packages/shared/src/schemas.ts`, so those are the contract; `tests/contract.test.ts` feeds real backend responses through them. Single objects are returned as the object itself (sources, annotations); lists are wrapped (`{sources}`, `{annotations}`, `{items}`). `GET /documents/:id/reader` returns `{document, mode, pdfUrl?, fileId?, text?, lastPosition, pagesRead, percent, status}` (uploads use a same-origin `pdfUrl`). `GET /jobs/:id` returns `{id, status: queued|running|done|failed, documentId?, error?, result?}`. The backend's stricter write schemas keep their own names (`SourceWrite`, `AnnotationWrite`, `SourceRecord`, `LibraryEntry`, `JobState`).
 
 **Called by the app but not built yet:** `GET /workbench`, `GET /graph`, `POST /links`, `GET /documents/:id/related`, `GET /recommendations/next`, `GET /documents/:id/tag-suggestions`, `POST /documents/:id/tags`, and note search as `GET /search?scope=notes` (the backend has `GET /annotations?q=`; the app expects `{results:[{annotationId, documentId, title, page, quote, text}]}`). Milestones 4 (tags, links) and 5 (graph, workbench, recommendations).
+
+### As built: milestones 4-5 (organize, graph, workbench, suggestions)
+
+Migration v7 adds `tags`, `taggings`, `links` and a `document_vectors` cache. Polymorphic rows are removed by triggers when a document is deleted; vectors are dropped when a document's chunks change.
+
+- **Tags** (yours alone, even on public documents; same name in any case is one tag; 40 characters, 200 per user, 30 per document): `GET /tags`, `GET/POST /documents/:id/tags`, `DELETE /documents/:id/tags/:tagId`, `PATCH/DELETE /tags/:id`; `GET /library?tag=`.
+- **Links** between two documents you can see (same either direction, no self-links, 2,000 per user): `POST/GET /links`, `DELETE /links/:id`.
+- **Graph** `GET /graph?scope=library|read&types=similar,tag,author,link&center=&depth=1..4`: nodes are your library (up to 300, newest first; an unsaved centre document is added), edges are computed per request: `similar` (cosine of document vectors, top 5 each, at least 0.6), `tag` and `author` (shared, groups over 30 ignored), `link`. Strongest 1,500 edges kept. `cites` edges wait for OpenAlex data. Nothing from other users is ever read.
+- **Workbench** `GET /workbench`: resume card (latest paper in progress with its last highlight), up to four others, counts, minutes for the last 7 days, reading streak (a day not yet read does not break it), and one note from over two weeks ago (stable through the day).
+- **Suggestions** (embeddings only): `GET /documents/:id/related` (public plus your own, at least 0.5), `GET /recommendations/next` (unread library paper nearest your weighted interest, with `because`; nothing under 3 library papers or when no explanation exists), `GET /documents/:id/tag-suggestions` (tags with at least two votes among your 10 most similar tagged papers), and `novelty` on search results for signed-in users with 3+ library papers.
+- **Note search** `GET /search?scope=notes&q=` returns `{results:[{annotationId, documentId, title, page, quote, text}]}` from the private annotation index (keyword match; no note embeddings yet).
+- Still to do: collections, `cites` edges and OpenAlex/arXiv discovery, backups and the privacy notice (milestone 6).
 
