@@ -2,11 +2,16 @@ import type Database from "better-sqlite3";
 import { cosine, documentVector, documentVectors, nearest, weightedMean } from "./vectors.js";
 
 /**
- * Similarity thresholds for all-MiniLM-L6-v2 on short abstracts. Measured on the 15-document seed
- * set: pairwise cosine tops out near 0.68 with a median near 0.35, so the spec's first guesses
- * (familiar 0.75, new 0.45) were never / too often reached. Re-measure on real libraries.
+ * Similarity thresholds for all-MiniLM-L6-v2 on paper abstracts, measured on 54 real OpenAlex papers
+ * (9 each across retrieval, vision, genomics, climate, quantum, economics; 2026-12-20):
+ *   same-field pairs   median 0.61, p5 0.37, p95 0.77
+ *   cross-field pairs  median 0.02, p95 0.24, max 0.44
+ * so a score of 0.45 or more was a same-field pair every time (precision 100%, 89% of same-field pairs kept),
+ * 0.35 or more was right 98% of the time, and 0.6 is a close neighbour (about half of same-field pairs).
+ * The set separates broad fields; neighbouring sub-fields will score closer together, so re-measure when
+ * real libraries exist. (The 15-document seed set topped out near 0.68 and gave the earlier guesses.)
  */
-export const RELATED_MIN = 0.5;
+export const RELATED_MIN = 0.45;
 export const FAMILIAR_MIN = 0.6;
 export const NEW_MAX = 0.35;
 export const RECOMMEND_MIN = 0.35;
