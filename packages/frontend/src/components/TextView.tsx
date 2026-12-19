@@ -16,7 +16,8 @@ function paragraphs(text: string): Para[] {
 }
 
 /** Web articles: readable text in the serif face; scroll fraction is the progress. */
-export function TextView({ text, initial, onScroll, annotations, onSelect, focus }: {
+export function TextView({ text, initial, onScroll, annotations, onSelect, focus, onPickNote }: {
+  onPickNote?: (id: string) => void;
   text: string; initial: ReadingPosition | null; onScroll: (fraction: number) => void;
   annotations: Annotation[]; onSelect: (p: Pending | null) => void; focus: { id: string; tick: number } | null;
 }) {
@@ -65,7 +66,7 @@ export function TextView({ text, initial, onScroll, annotations, onSelect, focus
           if (m.e <= at || m.s >= end) continue;
           const s = Math.max(m.s, at), e = Math.min(m.e, end);
           if (s > at) parts.push(text.slice(at, s));
-          parts.push(<mark key={`${m.id}-${s}`} className={`c-${m.color}`} data-id={m.id}>{text.slice(s, e)}</mark>);
+          parts.push(<mark key={`${m.id}-${s}`} className={`c-${m.color}`} data-id={m.id} onClick={() => { if (getSelection()?.isCollapsed) onPickNote?.(m.id); }}>{text.slice(s, e)}</mark>);
           at = e;
         }
         if (at < end) parts.push(text.slice(at, end));

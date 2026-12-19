@@ -4,6 +4,7 @@ import { useAsync } from "../lib/useAsync.js";
 import { AddLinkForm } from "../components/AddLinkForm.js";
 import { ResumeCard } from "../components/ResumeCard.js";
 import { WeekRhythm } from "../components/WeekRhythm.js";
+import { RenewalsStrip } from "../components/RenewalsStrip.js";
 import { ReadNextCard } from "../components/ReadNextCard.js";
 import { Shelf } from "../components/Shelf.js";
 import { Empty, ErrorState, Loading } from "../components/States.js";
@@ -52,11 +53,12 @@ export function Desk() {
                 </div>
               )}
             </section>
-            <WeekRhythm days={wb.data.minutesPerDay} streak={wb.data.streakDays} />
+            {wb.data.minutesPerDay.length > 0 && <WeekRhythm days={wb.data.minutesPerDay} streak={wb.data.streakDays} />}
           </div>
         </>
       )}
 
+      <RenewalsStrip />
       <div style={{ marginTop: 40 }}>
         {lib.kind === "error" && <ErrorState message={lib.message} onRetry={reloadLib} />}
         {lib.kind === "done" && lib.data.items.length > 0 && <Shelf items={lib.data.items} />}

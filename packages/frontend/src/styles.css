@@ -67,7 +67,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 2
 .margin { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border); }
 .margin p { font: 18px/1.6 var(--serif); margin: 10px 0 6px; }
 .shelf { display: flex; align-items: flex-end; gap: 5px; overflow-x: auto; padding: 14px 4px 0; border-bottom: 3px solid var(--border); min-height: 210px; }
-.spine { flex: none; width: 38px; padding: 10px 0; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 14px/38px var(--serif); background: var(--surface); border: 1px solid var(--border); border-radius: 3px; transition: translate 0.15s; }
+.spine { flex: none; width: 38px; max-height: 200px; padding: 10px 0; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 14px/38px var(--serif); background: var(--surface); border: 1px solid var(--border); border-radius: 3px; transition: translate 0.15s; }
 .spine:hover, .spine:focus-visible { translate: 0 -8px; border-color: var(--accent); }
 .spine.paid { border: 1.5px dashed var(--muted); }
 .spine.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

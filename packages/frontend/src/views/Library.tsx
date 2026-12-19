@@ -1,0 +1,88 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import type { LibraryEntry, ReadingStatus } from "@curate-ai/shared";
+import { fetchLibraryEntries, removeFromLibrary, setStatus, type LibrarySort } from "../api.js";
+import { useAsync } from "../lib/useAsync.js";
+import { Empty, ErrorState, Loading } from "../components/States.js";
+
+const STATUSES: [string, string][] = [["", "All"], ["unread", "To read"], ["reading", "Reading"], ["finished", "Read"]];
+const LABEL: Record<ReadingStatus, string> = { unread: "To read", reading: "Reading", finished: "Read" };
+const SORTS: [LibrarySort, string][] = [["recent", "Recently read"], ["saved", "Recently saved"], ["title", "Title"]];
+
+const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+
+function Row({ e, onStatus, onRemove }: { e: LibraryEntry; onStatus: (s: ReadingStatus) => Promise<void>; onRemove: () => Promise<void> }) {
+  const [confirm, setConfirm] = useState(false);
+  const [err, setErr] = useState(false);
+  const act = (p: Promise<void>): void => void p.catch(() => { setErr(true); setConfirm(false); });
+  const meta = [e.source, LABEL[e.status], e.percent != null && e.percent > 0 ? `${e.percent}%` : "", e.lastReadAt ? `last read ${day(e.lastReadAt)}` : `saved ${day(e.savedAt)}`].filter(Boolean).join(" · ");
+  return (
+    <li className="item">
+      <h3><Link to={`/read/${e.documentId}`}>{e.title}</Link></h3>
+      <small>{meta}</small>
+      {e.percent != null && <div className="bar" aria-hidden="true"><i style={{ width: `${e.percent}%` }} /></div>}
+      <div className="row" style={{ gap: 12, marginTop: 8 }}>
+        <label className="muted" style={{ fontSize: 13 }}>
+          Status{" "}
+          <select value={e.status} style={{ width: "auto", padding: "2px 6px" }} aria-label={`Status of ${e.title}`} onChange={(ev) => act(onStatus(ev.target.value as ReadingStatus))}>
+            {(Object.keys(LABEL) as ReadingStatus[]).map((s) => <option key={s} value={s}>{LABEL[s]}</option>)}
+          </select>
+        </label>
+        {confirm ? (
+          <>
+            <small>Remove from your library? Your notes are kept.</small>
+            <button type="button" className="linkbtn" onClick={() => act(onRemove())}>Yes, remove</button>
+            <button type="button" className="linkbtn" onClick={() => setConfirm(false)}>No</button>
+          </>
+        ) : <button type="button" className="linkbtn" onClick={() => setConfirm(true)}>Remove</button>}
+        {err && <small role="alert">Couldn't update. Try again.</small>}
+      </div>
+    </li>
+  );
+}
+
+export function Library() {
+  const [params, setParams] = useSearchParams();
+  const status = params.get("status") ?? "";
+  const sort = (SORTS.find(([s]) => s === params.get("sort"))?.[0] ?? "recent") as LibrarySort;
+  const set = (k: string, v: string): void => {
+    const p = new URLSearchParams(params);
+    if (v) p.set(k, v); else p.delete(k);
+    setParams(p);
+  };
+  // Remounting on a new filter reloads the list (useAsync loads once per mount).
+  return <LibraryBody key={`${status}|${sort}`} status={status} sort={sort} set={set} />;
+}
+
+function LibraryBody({ status, sort, set }: { status: string; sort: LibrarySort; set: (k: string, v: string) => void }) {
+  const [state, reload] = useAsync((s) => fetchLibraryEntries({ status, sort }, s));
+  const [items, setItems] = useState<LibraryEntry[]>([]);
+  useEffect(() => { if (state.kind === "done") setItems(state.data); }, [state]);
+
+  return (
+    <>
+      <h2>Your library</h2>
+      <div className="gbar">
+        <span role="group" aria-label="Status" className="row" style={{ gap: 6 }}>
+          {STATUSES.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={status === v} onClick={() => set("status", v)}>{l}</button>)}
+        </span>
+        <label className="muted" style={{ fontSize: 13 }}>Sort{" "}
+          <select value={sort} onChange={(e) => set("sort", e.target.value)} style={{ width: "auto", padding: "2px 6px" }} aria-label="Sort by">
+            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+      </div>
+      {state.kind === "loading" && <Loading />}
+      {state.kind === "error" && <ErrorState message={state.message} onRetry={reload} />}
+      {state.kind === "done" && (items.length === 0
+        ? <Empty>{status ? "Nothing here yet." : <>Your library is empty. <Link to="/search">Find a paper</Link> to start.</>}</Empty>
+        : <ul className="sourcelist">
+            {items.map((e) => (
+              <Row key={e.documentId} e={e}
+                onStatus={async (s) => { await setStatus(e.documentId, s); status && s !== status ? setItems((l) => l.filter((x) => x.documentId !== e.documentId)) : setItems((l) => l.map((x) => (x.documentId === e.documentId ? { ...x, status: s } : x))); }}
+                onRemove={async () => { await removeFromLibrary(e.documentId); setItems((l) => l.filter((x) => x.documentId !== e.documentId)); }} />
+            ))}
+          </ul>)}
+    </>
+  );
+}

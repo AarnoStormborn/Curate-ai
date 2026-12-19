@@ -4,7 +4,7 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { LibraryEntries, Usage, Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
@@ -15,6 +15,8 @@ import {
   NextRecommendation as NextRecommendationSchema,
   NoteSearchResponse as NoteSearchResponseSchema,
   RelatedList as RelatedListSchema,
+  LibraryEntries as LibraryEntriesSchema,
+  Usage as UsageSchema,
   Source as SourceSchema,
   SourceList as SourceListSchema,
   TagSuggestions as TagSuggestionsSchema,
@@ -23,12 +25,16 @@ import {
   Workbench as WorkbenchSchema,
 } from "@curate-ai/shared";
 
+import { workbenchFromLibrary } from "./lib/workbench.js";
+
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The server's JSON error body, for codes that carry more (duplicate_file has the document id). */
+    readonly body: Record<string, unknown> | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -46,14 +52,14 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
     credentials: "same-origin",
     ...init,
     headers: {
-      ...(init.body ? { "content-type": "application/json" } : {}),
+      ...(init.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}),
       ...init.headers,
     },
   });
   if (!res.ok) {
     if (res.status === 401 && path !== "/auth/me") onUnauthorized?.();
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new ApiError(res.status, body?.error ?? `request failed (${res.status})`);
+    const body = (await res.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
+    throw new ApiError(res.status, body?.error ?? `request failed (${res.status})`, body);
   }
   return res.status === 204 ? null : res.json().catch(() => null);
 }
@@ -106,7 +112,13 @@ export async function saveToLibrary(documentId: string): Promise<void> {
 }
 
 export async function fetchWorkbench(signal?: AbortSignal): Promise<Workbench> {
-  return WorkbenchSchema.parse(await request("/workbench", { signal }));
+  try {
+    return WorkbenchSchema.parse(await request("/workbench", { signal }));
+  } catch (e) {
+    // The server has no /workbench yet: build the desk from the library instead.
+    if (e instanceof ApiError && e.status === 404) return workbenchFromLibrary(await fetchLibraryEntries({ sort: "recent" }, signal));
+    throw e;
+  }
 }
 
 export async function fetchLibrary(signal?: AbortSignal): Promise<LibraryList> {
@@ -177,6 +189,42 @@ export async function updateSource(id: string, input: SourceInput): Promise<Sour
 
 export async function deleteSource(id: string): Promise<void> {
   await request(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export type LibrarySort = "recent" | "saved" | "title";
+export async function fetchLibraryEntries(opts: { status?: string; sort?: LibrarySort }, signal?: AbortSignal): Promise<LibraryEntries["items"]> {
+  const p = new URLSearchParams({ limit: "200", sort: opts.sort ?? "recent" });
+  if (opts.status) p.set("status", opts.status);
+  return LibraryEntriesSchema.parse(await request(`/library?${p}`, { signal })).items;
+}
+
+export async function removeFromLibrary(docId: string): Promise<void> {
+  await request(`/library/${encodeURIComponent(docId)}`, { method: "DELETE" });
+}
+
+export async function fetchUsage(signal?: AbortSignal): Promise<Usage> {
+  return UsageSchema.parse(await request("/me/usage", { signal }));
+}
+
+/** The user's own data as JSON, for saving to disk. */
+export async function exportMyData(): Promise<Blob> {
+  const res = await fetch(`${BASE}/me/export`, { credentials: "same-origin" });
+  if (!res.ok) throw new ApiError(res.status, `export failed (${res.status})`);
+  return res.blob();
+}
+
+export async function deleteAccount(): Promise<void> {
+  await request("/me", { method: "DELETE" });
+}
+
+/** Upload a PDF as a new private document. `title` must be sent before the file. */
+export async function uploadPdf(file: File, title?: string): Promise<{ documentId: string }> {
+  const form = new FormData();
+  if (title) form.append("title", title);
+  form.append("file", file);
+  const r = (await request("/documents/upload", { method: "POST", body: form })) as { documentId?: string } | null;
+  if (!r?.documentId) throw new ApiError(500, "upload failed");
+  return { documentId: r.documentId };
 }
 
 export async function fetchMe(): Promise<AuthMe> {

@@ -5,12 +5,13 @@ import { notesToMarkdown, sortNotes } from "../lib/anchors.js";
 
 const COLORS: AnnotationColor[] = ["yellow", "green", "blue", "pink"];
 
-function Card({ a, replies, notes, selected, focus, onJump }: {
-  a: Annotation; replies: Annotation[]; notes: Notes; selected: boolean; focus: boolean; onJump: (a: Annotation) => void;
+function Card({ a, replies, notes, selected, focus, lost, onJump }: {
+  a: Annotation; replies: Annotation[]; notes: Notes; selected: boolean; focus: boolean; lost: boolean; onJump: (a: Annotation) => void;
 }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (selected) card.current?.scrollIntoView?.({ block: "nearest" }); }, [selected]);
   useEffect(() => {
     if (focus) { card.current?.scrollIntoView?.({ block: "nearest" }); input.current?.focus(); }
   }, [focus]);
@@ -36,6 +37,7 @@ function Card({ a, replies, notes, selected, focus, onJump }: {
       ) : page != null ? (
         <button type="button" className="jump" onClick={() => onJump(a)}><small>Page {page}</small></button>
       ) : null}
+      {lost && <small className="muted" style={{ display: "block" }}>Couldn't find this passage in the text any more. Your note is kept.</small>}
       {a.bodyMd && <p>{a.bodyMd}</p>}
       {replies.map((r) => (
         <p key={r.id} className="reply">{r.bodyMd} <button type="button" className="link" aria-label="Delete comment" onClick={() => void notes.remove(r.id)}>×</button></p>
@@ -49,8 +51,8 @@ function Card({ a, replies, notes, selected, focus, onJump }: {
   );
 }
 
-export function NotesPanel({ notes, title, pageNow, selectedId, focusId, onJump }: {
-  notes: Notes; title: string; pageNow: number | null; selectedId: string | null; focusId: string | null; onJump: (a: Annotation) => void;
+export function NotesPanel({ notes, title, pageNow, selectedId, focusId, onJump, unanchored }: {
+  notes: Notes; title: string; pageNow: number | null; selectedId: string | null; focusId: string | null; onJump: (a: Annotation) => void; unanchored?: Set<string>;
 }) {
   const [q, setQ] = useState("");
   const [color, setColor] = useState<AnnotationColor | "">("");
@@ -114,7 +116,7 @@ export function NotesPanel({ notes, title, pageNow, selectedId, focusId, onJump 
       ) : roots.length === 0 ? (
         <p className="muted"><small>No notes match.</small></p>
       ) : (
-        roots.map((a) => <Card key={a.id} a={a} replies={replies.get(a.id) ?? []} notes={notes} selected={selectedId === a.id} focus={focusId === a.id} onJump={onJump} />)
+        roots.map((a) => <Card key={a.id} a={a} replies={replies.get(a.id) ?? []} notes={notes} selected={selectedId === a.id} focus={focusId === a.id} lost={unanchored?.has(a.id) ?? false} onJump={onJump} />)
       )}
       <div className="newnote">
         <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a note…" aria-label="New note" />

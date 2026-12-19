@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { addUrl, fetchJob } from "../api.js";
+import { UploadPdf } from "./UploadPdf.js";
 import { SuggestedTags } from "./SuggestedTags.js";
 
-type S = { k: "idle" } | { k: "working" } | { k: "done"; documentId?: string } | { k: "error"; message: string };
+type S = { k: "idle" } | { k: "working" } | { k: "done"; documentId?: string; linkOnly?: boolean } | { k: "error"; message: string };
 const POLL_MS = 1500;
 const GIVE_UP_MS = 60_000;
 
@@ -18,7 +19,7 @@ export function AddLinkForm({ onAdded }: { onAdded?: () => void }) {
       fetchJob(jobId)
         .then((j) => {
           if (j.status === "done") {
-            setS({ k: "done", documentId: j.documentId });
+            setS({ k: "done", documentId: j.documentId, linkOnly: j.result?.status === "link_only" });
             onAdded?.();
           } else if (j.status === "failed") setS({ k: "error", message: j.error ?? "Couldn't read that page." });
           else if (Date.now() - started > GIVE_UP_MS) setS({ k: "error", message: "This is taking too long. Check back later." });
@@ -51,9 +52,10 @@ export function AddLinkForm({ onAdded }: { onAdded?: () => void }) {
       </form>
       <small role="status">
         {s.k === "working" && "Adding…"}
-        {s.k === "done" && (<>Added. {s.documentId && <Link to={`/read/${s.documentId}`}>Open it</Link>}</>)}
+        {s.k === "done" && (<>{s.linkOnly ? "Saved as a link. We couldn't read the page, but you can add your own notes." : "Added."} {s.documentId && <Link to={`/read/${s.documentId}`}>Open it</Link>}</>)}
         {s.k === "error" && <span style={{ color: "var(--red)" }}>{s.message}</span>}
       </small>
+      <UploadPdf onAdded={onAdded} />
       {s.k === "done" && s.documentId && <SuggestedTags docId={s.documentId} />}
     </div>
   );

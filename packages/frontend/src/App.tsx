@@ -9,6 +9,8 @@ import { Desk } from "./views/Desk.js";
 import { Reader } from "./views/Reader.js";
 import { Graph } from "./views/Graph.js";
 import { Sources } from "./views/Sources.js";
+import { Library } from "./views/Library.js";
+import { Account } from "./views/Account.js";
 import { Placeholder } from "./views/Placeholder.js";
 import { Empty } from "./components/States.js";
 
@@ -26,6 +28,8 @@ export const routes: RouteObject[] = [
           { path: "read/:docId", Component: Reader },
           { path: "graph", Component: Graph },
           { path: "sources", Component: Sources },
+          { path: "library", Component: Library },
+          { path: "account", Component: Account },
         ],
       },
       { path: "*", element: <Empty>Page not found.</Empty> },

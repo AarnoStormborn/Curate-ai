@@ -11,9 +11,11 @@ export function AppNav() {
       {user ? (
         <>
           <NavLink to="/home">Desk</NavLink>
+          <NavLink to="/library">Library</NavLink>
           <NavLink to="/search">Search</NavLink>
           <NavLink to="/graph">Graph</NavLink>
           <NavLink to="/sources">Sources</NavLink>
+          <NavLink to="/account">Account</NavLink>
           <button type="button" onClick={() => void logout()}>Sign out</button>
         </>
       ) : (
