@@ -145,7 +145,7 @@ Removing from library keeps annotations. Deleting a private document removes its
 - **Annotations** (migration v6): `highlight` (anchor required, text optional), `note` (text required, anchor optional), `bookmark` (anchor, no text), and one level of replies (`parentId`, a note with no anchor under a highlight or note on the same document). Deleting a parent deletes its replies. Kind and anchor never change; text and colour can.
 - **Endpoints:** `GET /api/documents/:id/annotations` (ordered by page, replies under their parent), `GET /api/annotations?q=&documentId=&kind=&limit=&offset=` (ranked full-text search over note text and highlighted quotes, or newest first), `POST/GET/PATCH/DELETE /api/annotations[/:id]`.
 - **Privacy:** every query is scoped to the author; other people's annotations are 404. Annotating needs a document you can see. The search index (`annotations_fts`, stemmed) is kept in step by SQL triggers, so edits, deletes, cascades from document or account deletion, and removal never leave stale entries. Included in the data export. Limit 5,000 per user, 120 writes/min.
-- **Still to do in milestone 4:** tags, collections, links between documents, and tag filters on note search.
+- **Still to do in milestone 4:** tag filters on note search. (Tags, links and collections are built; see below.)
 
 
 ## 8. PDFs and licensing
@@ -250,4 +250,12 @@ Migration v7 adds `tags`, `taggings`, `links` and a `document_vectors` cache. Po
 - **Graph** now has `cites` edges: from a paper to each paper it cites, when both are in the graph.
 - **Privacy:** only the search words go to OpenAlex and arXiv, with no user identity, session or email. `OPENALEX_MAILTO` is an optional operator contact address for OpenAlex's faster pool and is unset by default. The privacy notice should say that search words are sent to those two services.
 - **Limits:** 5 import jobs in flight per user, the existing 500 documents per user, arXiv calls spaced 3 seconds apart.
+
+### As built: collections (milestone 4)
+
+Migration v9: `collections` and `collection_items`. Private to their owner; deleting a collection keeps its papers, and deleting a paper (or the account) removes it from every collection.
+
+- `GET/POST /api/collections`; `GET/PATCH/DELETE /api/collections/:id` (the detail includes the papers in order with your reading status and percent, and the list shows `count` and `finished`). Names are unique per user ignoring case; 80 characters; description 500; 100 collections per user.
+- `POST /api/collections/:id/items {documentId}` adds at the end (any paper you can see; adding twice is harmless; 500 per collection), `DELETE /api/collections/:id/items/:documentId` removes and closes the gap, `PUT /api/collections/:id/order {documentIds}` reorders and must list every item exactly once.
+- `GET /api/documents/:id/collections` lists which of your collections hold a paper; `GET /api/library?collection=<id>` filters the library. Included in the data export.
 
