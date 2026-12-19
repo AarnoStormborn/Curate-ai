@@ -71,6 +71,8 @@ export function readingRoutes(app: FastifyInstance, opts: { db: Database.Databas
       items: listLibrary(db, req.user!.id, {
         ...(status.success ? { status: status.data } : {}),
         ...(sort ? { sort } : {}),
+        ...(q.tag ? { tag: q.tag.slice(0, 40) } : {}),
+        ...(q.collection ? { collection: q.collection.slice(0, 100) } : {}),
         limit: Math.min(Number(q.limit ?? 50) || 50, 200),
         offset: Math.max(Number(q.offset ?? 0) || 0, 0),
       }),

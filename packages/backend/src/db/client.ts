@@ -273,6 +273,89 @@ END;
 `;
 }
 
+/** Tags, user-made links, and cached document vectors for similarity (related, graph, recommendations). */
+export function organizeSql(): string {
+  return `
+CREATE TABLE tags (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL COLLATE NOCASE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (user_id, name)
+);
+CREATE TABLE taggings (
+  tag_id      TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('document')),
+  target_id   TEXT NOT NULL,
+  PRIMARY KEY (tag_id, target_type, target_id)
+);
+CREATE INDEX idx_taggings_target ON taggings(target_type, target_id);
+
+CREATE TABLE links (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  from_type  TEXT NOT NULL CHECK (from_type IN ('document')),
+  from_id    TEXT NOT NULL,
+  to_type    TEXT NOT NULL CHECK (to_type IN ('document')),
+  to_id      TEXT NOT NULL,
+  label      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (user_id, from_type, from_id, to_type, to_id)
+);
+CREATE INDEX idx_links_user ON links(user_id);
+
+-- Polymorphic rows have no foreign key to documents, so triggers remove them with the document.
+CREATE TRIGGER documents_ad_organize AFTER DELETE ON documents BEGIN
+  DELETE FROM taggings WHERE target_type = 'document' AND target_id = old.id;
+  DELETE FROM links WHERE (from_type = 'document' AND from_id = old.id) OR (to_type = 'document' AND to_id = old.id);
+END;
+
+-- The mean of a document's chunk vectors, normalised; built on first use and dropped when its chunks change.
+CREATE TABLE document_vectors (
+  document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+  vector      BLOB NOT NULL
+);
+CREATE TRIGGER chunks_ad_vector AFTER DELETE ON document_chunks BEGIN
+  DELETE FROM document_vectors WHERE document_id = old.document_id;
+END;
+`;
+}
+
+/** Shared cache of public responses from OpenAlex and arXiv. Keys are hashes, so queries are not stored readable. */
+export function externalCacheSql(): string {
+  return `
+CREATE TABLE external_cache (
+  key        TEXT PRIMARY KEY,
+  body       TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX idx_external_cache_expires ON external_cache(expires_at);
+`;
+}
+
+/** Named, ordered reading lists. Items are documents; deleting a document or a list cleans up its rows. */
+export function collectionsSql(): string {
+  return `
+CREATE TABLE collections (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL COLLATE NOCASE,
+  description TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (user_id, name)
+);
+CREATE TABLE collection_items (
+  collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  document_id   TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  position      INTEGER NOT NULL,
+  added_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (collection_id, document_id)
+);
+CREATE INDEX idx_collection_items_doc ON collection_items(document_id);
+`;
+}
+
 const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
@@ -280,6 +363,9 @@ const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreign
   { version: 4, sql: () => sourcesAndJobsSql() },
   { version: 5, sql: () => readingSql() },
   { version: 6, sql: () => annotationsSql() },
+  { version: 7, sql: () => organizeSql() },
+  { version: 8, sql: () => externalCacheSql() },
+  { version: 9, sql: () => collectionsSql() },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */

@@ -87,5 +87,12 @@ export function exportUser(db: Database.Database, userId: string): Record<string
   const annotations = db
     .prepare("SELECT id, document_id, parent_id, kind, color, body_md, anchor_json, created_at, updated_at FROM annotations WHERE user_id = ?")
     .all(userId);
-  return { user, identities, sessions, documents, sources, library, files, annotations };
+  const tags = db
+    .prepare("SELECT t.name, g.target_id AS document_id FROM tags t LEFT JOIN taggings g ON g.tag_id = t.id WHERE t.user_id = ?")
+    .all(userId);
+  const links = db.prepare("SELECT from_id, to_id, label, created_at FROM links WHERE user_id = ?").all(userId);
+  const collections = db
+    .prepare("SELECT c.name, c.description, i.document_id, i.position FROM collections c LEFT JOIN collection_items i ON i.collection_id = c.id WHERE c.user_id = ? ORDER BY c.name, i.position")
+    .all(userId);
+  return { user, identities, sessions, documents, sources, library, files, annotations, tags, links, collections };
 }

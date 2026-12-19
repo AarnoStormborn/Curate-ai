@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { DocumentInput, UrlImportRequest } from "@curate-ai/shared";
+import { DocumentInput, DocumentPatch, UrlImportRequest } from "@curate-ai/shared";
 import type Database from "better-sqlite3";
 import type { Config } from "../config.js";
 import type { Embedder } from "../embeddings/types.js";
@@ -8,6 +8,7 @@ import { requireUser } from "../auth/plugin.js";
 import { indexDocument } from "../retrieval/indexer.js";
 import type { JobRunner } from "../services/jobs.js";
 import { storageKeysForDocument } from "../db/files.js";
+import { getSource } from "../db/sources.js";
 import type { FileStore } from "../storage/file-store.js";
 import {
   countOwnedDocuments,
@@ -48,6 +49,33 @@ export function documentRoutes(app: FastifyInstance, opts: DocumentOptions): voi
       return;
     }
     return { document: doc, chunks: getDocumentChunks(opts.db, id) };
+  });
+
+  // Edit your own document's title, or choose which of your sources it came from.
+  app.patch("/api/documents/:id", { preHandler: requireUser, ...WRITE_LIMIT }, async (req, reply) => {
+    const parsed = DocumentPatch.safeParse(req.body);
+    if (!parsed.success) throw new ZodValidationError(parsed.error.flatten());
+    const { id } = req.params as { id: string };
+    const userId = req.user!.id;
+    if (getDocumentOwner(opts.db, id) !== userId) return reply.code(404).send({ error: "not_found" });
+    const p = parsed.data;
+    let sourceName: string | null = null;
+    if (p.sourceId) {
+      const src = getSource(opts.db, userId, p.sourceId);
+      if (!src) return reply.code(404).send({ error: "not_found" });
+      sourceName = src.name;
+    }
+    opts.db.transaction(() => {
+      if (p.sourceId !== undefined) {
+        opts.db.prepare("UPDATE documents SET source_id = ?, source = COALESCE(?, source) WHERE id = ?").run(p.sourceId, sourceName, id);
+      }
+      if (p.title !== undefined) opts.db.prepare("UPDATE documents SET title = ? WHERE id = ?").run(p.title, id);
+      // The keyword index holds the title, so it is rewritten with the row.
+      const row = opts.db.prepare("SELECT rowid, title, content, tags FROM documents WHERE id = ?").get(id) as { rowid: number; title: string; content: string; tags: string };
+      opts.db.prepare("DELETE FROM documents_fts WHERE rowid = ?").run(row.rowid);
+      opts.db.prepare("INSERT INTO documents_fts (rowid, title, content, tags) VALUES (?, ?, ?, ?)").run(row.rowid, row.title, row.content, (JSON.parse(row.tags) as string[]).join(" "));
+    })();
+    return { document: getDocumentById(opts.db, id, userId) };
   });
 
   // Anything a user adds is private to them, whatever it claims to be or where it came from.

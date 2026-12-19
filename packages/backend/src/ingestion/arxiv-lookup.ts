@@ -29,17 +29,9 @@ const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.is
 const text = (v: unknown): string => (typeof v === "string" ? v : v && typeof v === "object" && typeof (v as { "#text"?: string })["#text"] === "string" ? (v as { "#text": string })["#text"] : "");
 const clean = (s: string): string => s.replace(/\s+/g, " ").trim();
 
-/** Look one paper up on the arXiv API. Returns null when arXiv has no such paper. */
-export async function lookupArxiv(id: string, safeFetch: SafeFetch): Promise<ArxivPaper | null> {
-  const res = await safeFetch(`https://export.arxiv.org/api/query?id_list=${encodeURIComponent(id)}`, {
-    maxBytes: 1_000_000,
-    expect: "xml",
-  });
-  const doc = new XMLParser({ ignoreAttributes: false }).parse(res.body.toString("utf8")) as {
-    feed?: { entry?: Record<string, unknown> | Array<Record<string, unknown>> };
-  };
-  const entry = arr(doc.feed?.entry)[0];
-  if (!entry) return null;
+type Entry = Record<string, unknown>;
+
+function entryToPaper(entry: Entry, id: string): ArxivPaper | null {
   const title = clean(text(entry.title));
   // arXiv answers an unknown id with a single entry whose title is "Error".
   if (!title || title.toLowerCase() === "error") return null;
@@ -51,4 +43,29 @@ export async function lookupArxiv(id: string, safeFetch: SafeFetch): Promise<Arx
     publishedAt: text(entry.published) ? new Date(text(entry.published)).toISOString() : null,
     categories: arr(entry.category as Array<Record<string, string>> | Record<string, string> | undefined).map((c) => c["@_term"] ?? "").filter(Boolean),
   };
+}
+
+const parseFeed = (xml: Buffer): Entry[] =>
+  arr((new XMLParser({ ignoreAttributes: false }).parse(xml.toString("utf8")) as { feed?: { entry?: Entry | Entry[] } }).feed?.entry);
+
+/** Look one paper up on the arXiv API. Returns null when arXiv has no such paper. */
+export async function lookupArxiv(id: string, safeFetch: SafeFetch): Promise<ArxivPaper | null> {
+  const res = await safeFetch(`https://export.arxiv.org/api/query?id_list=${encodeURIComponent(id)}`, { maxBytes: 1_000_000, expect: "xml" });
+  const entry = parseFeed(res.body)[0];
+  return entry ? entryToPaper(entry, id) : null;
+}
+
+/** Search arXiv by words. The query is reduced to plain words, so it cannot carry arXiv query syntax. */
+export async function searchArxiv(query: string, limit: number, safeFetch: SafeFetch): Promise<ArxivPaper[]> {
+  const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 12);
+  if (words.length === 0) return [];
+  const search = words.map((w) => `all:${w}`).join(" AND ");
+  const res = await safeFetch(`https://export.arxiv.org/api/query?search_query=${encodeURIComponent(search)}&start=0&max_results=${limit}&sortBy=relevance`, {
+    maxBytes: 3_000_000, expect: "xml", timeoutMs: 10_000,
+  });
+  return parseFeed(res.body).flatMap((e) => {
+    const id = parseArxivId(text(e.id));
+    const paper = id ? entryToPaper(e, id) : null;
+    return paper ? [paper] : [];
+  });
 }

@@ -26,7 +26,7 @@ ENV NODE_ENV=production
 COPY --from=build /app ./
 ENV CI=true
 RUN pnpm install --prod --frozen-lockfile && \
-    mkdir -p /app/data && chown -R node:node /app
+    mkdir -p /app/data /app/backups && chown -R node:node /app
 
 # node:24-slim ships a built-in `node` user (uid/gid 1000)
 USER node

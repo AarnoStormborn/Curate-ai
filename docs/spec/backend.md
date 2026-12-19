@@ -131,12 +131,12 @@ Removing from library keeps annotations. Deleting a private document removes its
 - Pages are reduced to plain text with Readability; HTML is never stored.
 - A user's own source (matched on the homepage host or a subdomain) is attached to imports via `documents.source_id`.
 - `GET/POST/PATCH/DELETE /api/sources`: name, homepage, type, paid flag, access route, proxy prefix (https only), cost, currency, billing period, renewal date, notes. Unknown fields are rejected, so no `password` can be posted, and notes that look like `password: ...`, `token = ...` are refused. Capped at 200 per user.
-- Still to do in milestone 2: discovery and import from OpenAlex and arXiv search, and choosing a document's source manually.
+- Milestone 2 is complete: discovery (below) and manual source choice (`PATCH /api/documents/:id`, see the completion notes).
 
 ### As built: milestone 3 (reading), first slice
 
 - **Files.** `FileStore` interface (`src/storage/file-store.ts`) with a local-disk implementation; keys are `<userId>/<uuid>`, validated so nothing escapes the root. Uploads stream to a temp file, are checked for `%PDF-` magic bytes and size, then renamed into place; any failure leaves nothing behind. Config: `FILES_DIR`, `MAX_FILE_BYTES` (50 MB), `USER_FILE_QUOTA_BYTES` (250 MB, lower than the 1 GB first drafted).
-- **Endpoints.** `POST /api/documents/upload` (title field optional, sent before the file), `POST /api/documents/:id/file` (attach to your own link-only document, once), `GET /api/files/:id` (owner only, `Range` support, `nosniff`, sandbox CSP, private cache), `DELETE /api/files/:id`, `GET /api/me/usage`, `GET /api/documents/:id/reader` (`pdf` from own upload or arXiv, `text`, or `external`, plus resume position). Same file twice for one user returns 409; different users never share blobs. Uploaded PDFs are searchable by title only (no text extraction yet).
+- **Endpoints.** `POST /api/documents/upload` (title field optional, sent before the file), `POST /api/documents/:id/file` (attach to your own link-only document, once), `GET /api/files/:id` (owner only, `Range` support, `nosniff`, sandbox CSP, private cache), `DELETE /api/files/:id`, `GET /api/me/usage`, `GET /api/documents/:id/reader` (`pdf` from own upload or arXiv, `text`, or `external`, plus resume position). Same file twice for one user returns 409; different users never share blobs. Uploaded PDFs are searchable by title at once and by their text shortly after (see the completion notes).
 - **Library.** Migration v5: `files`, `library_items`, `reading_days`, `progress_events`. `GET/PUT/PATCH/DELETE /api/library...`, `POST /api/library/:id/progress` (heartbeat) and `/reset`. Percent never decreases; first event moves unread to reading; 90% finishes; a manual status sticks; link-only items have no percent; time counts once per `eventId`.
 - Deleting a document or an account removes the file blobs after the rows.
 
@@ -145,7 +145,7 @@ Removing from library keeps annotations. Deleting a private document removes its
 - **Annotations** (migration v6): `highlight` (anchor required, text optional), `note` (text required, anchor optional), `bookmark` (anchor, no text), and one level of replies (`parentId`, a note with no anchor under a highlight or note on the same document). Deleting a parent deletes its replies. Kind and anchor never change; text and colour can.
 - **Endpoints:** `GET /api/documents/:id/annotations` (ordered by page, replies under their parent), `GET /api/annotations?q=&documentId=&kind=&limit=&offset=` (ranked full-text search over note text and highlighted quotes, or newest first), `POST/GET/PATCH/DELETE /api/annotations[/:id]`.
 - **Privacy:** every query is scoped to the author; other people's annotations are 404. Annotating needs a document you can see. The search index (`annotations_fts`, stemmed) is kept in step by SQL triggers, so edits, deletes, cascades from document or account deletion, and removal never leave stale entries. Included in the data export. Limit 5,000 per user, 120 writes/min.
-- **Still to do in milestone 4:** tags, collections, links between documents, and tag filters on note search.
+- **Still to do in milestone 4:** tag filters on note search. (Tags, links and collections are built; see below.)
 
 
 ## 8. PDFs and licensing
@@ -209,7 +209,7 @@ Store only `cites` and `similar`; compute the rest per request. Recompute a docu
 | Search by meaning | Existing hybrid (BM25 + vector + RRF) over documents; same for the user's own notes | `GET /search?scope=notes` |
 | Related papers | Nearest neighbours of the document vector among public documents and the viewer's own | `GET /documents/:id/related` |
 | Read next | Score each unread library item by cosine to the viewer's *interest vector* (below), plus a small boost for recently added | `GET /recommendations/next` |
-| New to you | For a search result, the highest cosine to any library document: above 0.75 "familiar", below 0.45 "new territory" (start values, tune with data). Compares similarity only, so it cannot say what is new | field `novelty` on search results |
+| New to you | For a search result, the highest cosine to any library document: above 0.60 "familiar", below 0.35 "new territory" (re-centred on the seed set, where pairwise cosine peaks near 0.68 with a median near 0.35; re-measure on real libraries). Compares similarity only, so it cannot say what is new | field `novelty` on search results |
 | Suggested tags | Vote among the viewer's most similar tagged documents; show tags with at least two votes | `GET /documents/:id/tag-suggestions` |
 
 **Interest vector.** Weighted mean of the viewer's document vectors: finished and highlighted papers count most, started papers less, saved-only least; each weight decays with a 60-day half-life. Computed on demand per user (a few hundred vectors at most), or cached and invalidated when progress or annotations change.
@@ -230,3 +230,44 @@ The app parses every response with the schemas in `packages/shared/src/schemas.t
 
 **Called by the app but not built yet:** `GET /workbench`, `GET /graph`, `POST /links`, `GET /documents/:id/related`, `GET /recommendations/next`, `GET /documents/:id/tag-suggestions`, `POST /documents/:id/tags`, and note search as `GET /search?scope=notes` (the backend has `GET /annotations?q=`; the app expects `{results:[{annotationId, documentId, title, page, quote, text}]}`). Milestones 4 (tags, links) and 5 (graph, workbench, recommendations).
 
+### As built: milestones 4-5 (organize, graph, workbench, suggestions)
+
+Migration v7 adds `tags`, `taggings`, `links` and a `document_vectors` cache. Polymorphic rows are removed by triggers when a document is deleted; vectors are dropped when a document's chunks change.
+
+- **Tags** (yours alone, even on public documents; same name in any case is one tag; 40 characters, 200 per user, 30 per document): `GET /tags`, `GET/POST /documents/:id/tags`, `DELETE /documents/:id/tags/:tagId`, `PATCH/DELETE /tags/:id`; `GET /library?tag=`.
+- **Links** between two documents you can see (same either direction, no self-links, 2,000 per user): `POST/GET /links`, `DELETE /links/:id`.
+- **Graph** `GET /graph?scope=library|read&types=similar,tag,author,link&center=&depth=1..4`: nodes are your library (up to 300, newest first; an unsaved centre document is added), edges are computed per request: `similar` (cosine of document vectors, top 5 each, at least 0.6), `tag` and `author` (shared, groups over 30 ignored), `link`. Strongest 1,500 edges kept. `cites` edges wait for OpenAlex data. Nothing from other users is ever read.
+- **Workbench** `GET /workbench`: resume card (latest paper in progress with its last highlight), up to four others, counts, minutes for the last 7 days, reading streak (a day not yet read does not break it), and one note from over two weeks ago (stable through the day).
+- **Suggestions** (embeddings only): `GET /documents/:id/related` (public plus your own, at least 0.5), `GET /recommendations/next` (unread library paper nearest your weighted interest, with `because`; nothing under 3 library papers or when no explanation exists), `GET /documents/:id/tag-suggestions` (tags with at least two votes among your 10 most similar tagged papers), and `novelty` on search results for signed-in users with 3+ library papers.
+- **Note search** `GET /search?scope=notes&q=` returns `{results:[{annotationId, documentId, title, page, quote, text}]}` from the private annotation index (keyword match; no note embeddings yet).
+- Still to do: collections, `cites` edges and OpenAlex/arXiv discovery, backups and the privacy notice (milestone 6).
+
+### As built: discovery (milestone 2)
+
+- **Search** `GET /api/discover?q=&provider=openalex|arxiv&limit=` (signed in; 2-200 characters; up to 20 per provider; 30/min). OpenAlex and arXiv are asked in parallel. One provider failing still shows the other's results with `errors: [{provider, message}]`; both failing is a 502. A paper in both appears once, as the OpenAlex record (it has citations and references). Each result carries `savedDocumentId` when you already imported it. arXiv queries are reduced to plain words (`all:a AND all:b`), so they cannot carry arXiv query syntax.
+- **Import** `POST /api/discover/import {provider, externalId}` returns 202 `{jobId}`; poll `/api/jobs/:id` as with add-by-link. The record is fetched again by id from the provider and never taken from the client, ids are validated per provider, and the body rejects any other field. OpenAlex imports store title, abstract, authors, DOI, a freely available PDF link and the list of works it cites; a paper with no abstract is saved as a link and opens externally. arXiv imports go through the existing link importer. Duplicates return your existing copy.
+- **Cache** (migration v8): successful provider answers are kept for 24 hours (a single work for 7 days) in `external_cache`, shared between users because it is public data, keyed by a hash so searches are not stored readable, capped at 5,000 entries. Failures are never cached.
+- **Graph** now has `cites` edges: from a paper to each paper it cites, when both are in the graph.
+- **Privacy:** only the search words go to OpenAlex and arXiv, with no user identity, session or email. `OPENALEX_MAILTO` is an optional operator contact address for OpenAlex's faster pool and is unset by default. The privacy notice should say that search words are sent to those two services.
+- **Limits:** 5 import jobs in flight per user, the existing 500 documents per user, arXiv calls spaced 3 seconds apart.
+
+### As built: collections (milestone 4)
+
+Migration v9: `collections` and `collection_items`. Private to their owner; deleting a collection keeps its papers, and deleting a paper (or the account) removes it from every collection.
+
+- `GET/POST /api/collections`; `GET/PATCH/DELETE /api/collections/:id` (the detail includes the papers in order with your reading status and percent, and the list shows `count` and `finished`). Names are unique per user ignoring case; 80 characters; description 500; 100 collections per user.
+- `POST /api/collections/:id/items {documentId}` adds at the end (any paper you can see; adding twice is harmless; 500 per collection), `DELETE /api/collections/:id/items/:documentId` removes and closes the gap, `PUT /api/collections/:id/order {documentIds}` reorders and must list every item exactly once.
+- `GET /api/documents/:id/collections` lists which of your collections hold a paper; `GET /api/library?collection=<id>` filters the library. Included in the data export.
+
+### As built: completion and running in Docker
+
+- **Edit a document** `PATCH /api/documents/:id {title?, sourceId?}` (own documents only, strict fields): rename it, or choose which of your sources it came from (`null` clears it). The keyword index is rewritten with the row, so search follows the new title.
+- **Search cache** no longer keeps stale rows: rows are re-read on every search and the in-memory map is capped at 2,000.
+- **Privacy notice** `GET /api/privacy` returns `{version, text}`; set `CONTACT_EMAIL` for the contact and takedown address.
+- **Health** `GET /api/health` now checks the database and returns 503 if it cannot answer; the container health check uses it.
+- **Backups** `backup <folder> [--keep=7]` writes a timestamped folder with a consistent database copy (SQLite online backup, safe while running), the uploaded files and a restore note, then prunes beyond `--keep`. It refuses a folder inside the files folder. Copy the folder off the machine too; a backup on the same disk is not a backup.
+- **Local testing** `dev-session <email>` prints a session cookie for curl; needs `AUTH_DEV=true` and is never reachable in the server itself unless that is set on loopback.
+- **Docker** `docker compose up -d backend` builds and runs the API on `127.0.0.1:4000` as a non-root user, data in the `curate-data` volume (database, files, model cache) and backups in `curate-backups`. First start seeds the public corpus. Set `PUBLIC_URL`, the Google values, `ADMIN_EMAILS` and `TRUST_PROXY` (behind a proxy) in the environment. Restore: stop the container, put `curate.db` and `files/` from a backup folder back in the data volume, start it.
+- **PDF text** After an upload (or an attach) a background job reads the PDF's text and indexes it for keyword and meaning search, visible only to the owner. The parser (`unpdf`) runs in a worker thread with a 384 MB memory ceiling, a 45 second limit, at most 400 pages and 600,000 characters; a file that is a scan, broken or too slow stays title-only and is marked `textExtracted: false` rather than failing the upload. `POST /api/documents/:id/extract` runs it again (older uploads, or after a failure). arXiv full text is still not kept.
+- **Similarity thresholds** re-measured on 54 real OpenAlex papers (9 each from six unrelated fields). Same-field pairs have a median cosine of 0.61 and cross-field pairs 0.02 (max 0.44), so `RELATED_MIN` went from 0.5 to 0.45 (every pair at or above it was same-field; 89% of same-field pairs kept). `FAMILIAR_MIN` 0.6, `NEW_MAX` 0.35 and `RECOMMEND_MIN` 0.35 held up. The set separates broad fields only; neighbouring sub-fields will sit closer, so measure again once real reading libraries exist.
+- **Google sign-in** is covered by tests that fake Google's token endpoint, and a live check showed the redirect carries the right client id, redirect URI, state and PKCE challenge, sets `HttpOnly; Secure; SameSite=Lax` state cookies, and rejects a forged or missing state. The step that needs a person is the first real sign-in: it needs OAuth credentials from the Google Cloud console, with `PUBLIC_URL + /api/auth/google/callback` registered as the redirect URI.
