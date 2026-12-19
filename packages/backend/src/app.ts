@@ -21,6 +21,7 @@ import { annotationRoutes } from "./routes/annotations.js";
 import { organizeRoutes } from "./routes/organize.js";
 import { insightRoutes } from "./routes/insights.js";
 import { discoverRoutes } from "./routes/discover.js";
+import { collectionRoutes } from "./routes/collections.js";
 import { importDiscovery, type DiscoveryDeps } from "./services/discovery.js";
 import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
@@ -106,6 +107,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(annotationRoutes, { db: deps.db });
   void app.register(organizeRoutes, { db: deps.db });
   void app.register(insightRoutes, { db: deps.db });
+  void app.register(collectionRoutes, { db: deps.db });
   void app.register(discoverRoutes, { deps: discoveryDeps, jobs });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });

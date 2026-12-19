@@ -333,6 +333,29 @@ CREATE INDEX idx_external_cache_expires ON external_cache(expires_at);
 `;
 }
 
+/** Named, ordered reading lists. Items are documents; deleting a document or a list cleans up its rows. */
+export function collectionsSql(): string {
+  return `
+CREATE TABLE collections (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL COLLATE NOCASE,
+  description TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (user_id, name)
+);
+CREATE TABLE collection_items (
+  collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  document_id   TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  position      INTEGER NOT NULL,
+  added_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (collection_id, document_id)
+);
+CREATE INDEX idx_collection_items_doc ON collection_items(document_id);
+`;
+}
+
 const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
@@ -342,6 +365,7 @@ const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreign
   { version: 6, sql: () => annotationsSql() },
   { version: 7, sql: () => organizeSql() },
   { version: 8, sql: () => externalCacheSql() },
+  { version: 9, sql: () => collectionsSql() },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */

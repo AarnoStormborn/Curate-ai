@@ -107,6 +107,7 @@ export function removeFromLibrary(db: Database.Database, userId: string, documen
 export interface ListOptions {
   status?: LibraryStatus;
   tag?: string;
+  collection?: string;
   sort?: "recent" | "saved" | "title";
   limit: number;
   offset: number;
@@ -121,9 +122,10 @@ export function listLibrary(db: Database.Database, userId: string, o: ListOption
     .prepare(
       `${SELECT} WHERE li.user_id = ? ${o.status ? "AND li.status = ?" : ""}
        ${o.tag ? "AND EXISTS (SELECT 1 FROM taggings g JOIN tags t ON t.id = g.tag_id WHERE t.user_id = li.user_id AND t.name = ? AND g.target_type = 'document' AND g.target_id = li.document_id)" : ""}
+       ${o.collection ? "AND EXISTS (SELECT 1 FROM collection_items ci JOIN collections c ON c.id = ci.collection_id WHERE c.user_id = li.user_id AND c.id = ? AND ci.document_id = li.document_id)" : ""}
        ORDER BY ${order} LIMIT ? OFFSET ?`,
     )
-    .all(userId, ...(o.status ? [o.status] : []), ...(o.tag ? [o.tag] : []), o.limit, o.offset) as Row[];
+    .all(userId, ...(o.status ? [o.status] : []), ...(o.tag ? [o.tag] : []), ...(o.collection ? [o.collection] : []), o.limit, o.offset) as Row[];
   return rows.map(toItem);
 }
 
