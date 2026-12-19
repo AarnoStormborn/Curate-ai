@@ -321,6 +321,18 @@ END;
 `;
 }
 
+/** Shared cache of public responses from OpenAlex and arXiv. Keys are hashes, so queries are not stored readable. */
+export function externalCacheSql(): string {
+  return `
+CREATE TABLE external_cache (
+  key        TEXT PRIMARY KEY,
+  body       TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX idx_external_cache_expires ON external_cache(expires_at);
+`;
+}
+
 const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreignKeysOff?: boolean }> = [
   { version: 1, sql: schemaSql },
   { version: 2, sql: () => authSchemaSql() },
@@ -329,6 +341,7 @@ const MIGRATIONS: Array<{ version: number; sql: (dim: number) => string; foreign
   { version: 5, sql: () => readingSql() },
   { version: 6, sql: () => annotationsSql() },
   { version: 7, sql: () => organizeSql() },
+  { version: 8, sql: () => externalCacheSql() },
 ];
 
 /** Open (or create) a SQLite database with sqlite-vec + schema applied. */

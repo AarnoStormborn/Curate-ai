@@ -33,6 +33,8 @@ const EnvSchema = z.object({
   /** Most private documents one user may keep. */
   MAX_DOCS_PER_USER: z.coerce.number().int().min(1).default(500),
   /** Where uploaded files live. Relative paths resolve against the backend package. */
+  /** Optional contact email sent to OpenAlex to join its faster "polite" pool. Never set by default. */
+  OPENALEX_MAILTO: z.string().default(""),
   FILES_DIR: z.string().default("./data/files"),
   /** Largest single upload, in bytes (default 50 MB). */
   MAX_FILE_BYTES: z.coerce.number().int().min(1).default(50 * 1024 * 1024),
