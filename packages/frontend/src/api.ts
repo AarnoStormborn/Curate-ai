@@ -4,8 +4,15 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { LibraryEntries, Usage, Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { TagItem, PrivacyNotice, CollectionSummary, CollectionDetail, DiscoverResponse, LibraryEntries, Usage, Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
+  TagList as TagListSchema,
+  PrivacyNotice as PrivacyNoticeSchema,
+  CollectionList as CollectionListSchema,
+  CollectionDetail as CollectionDetailSchema,
+  CollectionItems as CollectionItemsSchema,
+  DocCollections as DocCollectionsSchema,
+  DiscoverResponse as DiscoverResponseSchema,
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
   Annotation as AnnotationSchema,
@@ -192,9 +199,11 @@ export async function deleteSource(id: string): Promise<void> {
 }
 
 export type LibrarySort = "recent" | "saved" | "title";
-export async function fetchLibraryEntries(opts: { status?: string; sort?: LibrarySort }, signal?: AbortSignal): Promise<LibraryEntries["items"]> {
+export async function fetchLibraryEntries(opts: { status?: string; sort?: LibrarySort; tag?: string; collection?: string }, signal?: AbortSignal): Promise<LibraryEntries["items"]> {
   const p = new URLSearchParams({ limit: "200", sort: opts.sort ?? "recent" });
   if (opts.status) p.set("status", opts.status);
+  if (opts.tag) p.set("tag", opts.tag);
+  if (opts.collection) p.set("collection", opts.collection);
   return LibraryEntriesSchema.parse(await request(`/library?${p}`, { signal })).items;
 }
 
@@ -241,3 +250,60 @@ export async function logout(): Promise<void> {
 
 /** Google sign-in is a full-page redirect handled by the backend. */
 export const GOOGLE_SIGN_IN_URL = `${BASE}/auth/google`;
+
+const enc = encodeURIComponent;
+
+export async function fetchTags(signal?: AbortSignal): Promise<TagItem[]> {
+  return TagListSchema.parse(await request("/tags", { signal })).tags;
+}
+export async function fetchDocTags(docId: string, signal?: AbortSignal): Promise<TagItem[]> {
+  return TagListSchema.parse(await request(`/documents/${enc(docId)}/tags`, { signal })).tags;
+}
+export async function removeDocTag(docId: string, tagId: string): Promise<void> {
+  await request(`/documents/${enc(docId)}/tags/${enc(tagId)}`, { method: "DELETE" });
+}
+
+export async function fetchCollections(signal?: AbortSignal): Promise<CollectionSummary[]> {
+  return CollectionListSchema.parse(await request("/collections", { signal })).collections;
+}
+export async function createCollection(name: string, description = ""): Promise<void> {
+  await request("/collections", { method: "POST", body: JSON.stringify({ name, ...(description ? { description } : {}) }) });
+}
+export async function fetchCollection(id: string, signal?: AbortSignal): Promise<CollectionDetail> {
+  return CollectionDetailSchema.parse(await request(`/collections/${enc(id)}`, { signal }));
+}
+export async function deleteCollection(id: string): Promise<void> {
+  await request(`/collections/${enc(id)}`, { method: "DELETE" });
+}
+export async function addToCollection(id: string, documentId: string): Promise<void> {
+  await request(`/collections/${enc(id)}/items`, { method: "POST", body: JSON.stringify({ documentId }) });
+}
+export async function removeFromCollection(id: string, documentId: string): Promise<void> {
+  await request(`/collections/${enc(id)}/items/${enc(documentId)}`, { method: "DELETE" });
+}
+export async function reorderCollection(id: string, documentIds: string[]): Promise<CollectionDetail["items"]> {
+  return CollectionItemsSchema.parse(await request(`/collections/${enc(id)}/order`, { method: "PUT", body: JSON.stringify({ documentIds }) })).items;
+}
+export async function fetchDocCollections(docId: string, signal?: AbortSignal): Promise<{ id: string; name: string }[]> {
+  return DocCollectionsSchema.parse(await request(`/documents/${enc(docId)}/collections`, { signal })).collections;
+}
+
+export type DiscoverProvider = "openalex" | "arxiv";
+export async function discover(q: string, provider: DiscoverProvider | "", signal?: AbortSignal): Promise<DiscoverResponse> {
+  const p = new URLSearchParams({ q, limit: "10" });
+  if (provider) p.set("provider", provider);
+  return DiscoverResponseSchema.parse(await request(`/discover?${p}`, { signal }));
+}
+/** Starts an import; returns the job to poll with fetchJob. */
+export async function importDiscovered(provider: DiscoverProvider, externalId: string): Promise<string> {
+  const r = (await request("/discover/import", { method: "POST", body: JSON.stringify({ provider, externalId }) })) as { jobId?: string } | null;
+  if (!r?.jobId) throw new ApiError(500, "import failed");
+  return r.jobId;
+}
+
+export async function fetchPrivacy(signal?: AbortSignal): Promise<PrivacyNotice> {
+  return PrivacyNoticeSchema.parse(await request("/privacy", { signal }));
+}
+export async function renameDocument(docId: string, title: string): Promise<void> {
+  await request(`/documents/${enc(docId)}`, { method: "PATCH", body: JSON.stringify({ title }) });
+}

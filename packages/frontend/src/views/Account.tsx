@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { deleteAccount, exportMyData, fetchUsage } from "../api.js";
 import { useAuth } from "../auth.js";
 import { useAsync } from "../lib/useAsync.js";
@@ -52,7 +52,7 @@ export function Account() {
 
       <section style={{ marginTop: 28 }}>
         <h3>Your data</h3>
-        <p className="muted">Notes, highlights, library and sources are private to you. Nobody else can see them, and they are never used for anyone else's suggestions.</p>
+        <p className="muted">Notes, highlights, library and sources are private to you. Nobody else can see them, and they are never used for anyone else's suggestions. <Link to="/privacy">Read the privacy notice</Link>.</p>
         <button type="button" onClick={() => void download()}>Download my data</button>
       </section>
 

@@ -10,6 +10,10 @@ import { Reader } from "./views/Reader.js";
 import { Graph } from "./views/Graph.js";
 import { Sources } from "./views/Sources.js";
 import { Library } from "./views/Library.js";
+import { Collections } from "./views/Collections.js";
+import { CollectionView } from "./views/CollectionView.js";
+import { Discover } from "./views/Discover.js";
+import { Privacy } from "./views/Privacy.js";
 import { Account } from "./views/Account.js";
 import { Placeholder } from "./views/Placeholder.js";
 import { Empty } from "./components/States.js";
@@ -20,6 +24,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, Component: Landing },
       { path: "login", Component: Login },
+      { path: "privacy", Component: Privacy },
       {
         Component: RequireAuth,
         children: [
@@ -29,6 +34,9 @@ export const routes: RouteObject[] = [
           { path: "graph", Component: Graph },
           { path: "sources", Component: Sources },
           { path: "library", Component: Library },
+          { path: "collections", Component: Collections },
+          { path: "collections/:id", Component: CollectionView },
+          { path: "discover", Component: Discover },
           { path: "account", Component: Account },
         ],
       },

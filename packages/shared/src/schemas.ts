@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LibraryEntry } from "./reading.js";
+import { CollectionItem, CollectionSummary } from "./collections.js";
 
 // ============================================================================
 // Domain model — ported from the legacy Python/Pydantic design (docs/legacy.md)
@@ -416,3 +417,19 @@ export const Usage = z.object({
   documentLimit: z.number(),
 });
 export type Usage = z.infer<typeof Usage>;
+
+/** Tags (yours alone). `count` is how many of your papers carry it, on the list endpoint. */
+export const TagItem = z.object({ id: z.string(), name: z.string(), count: z.number().optional() });
+export type TagItem = z.infer<typeof TagItem>;
+export const TagList = z.object({ tags: z.array(TagItem) });
+export type TagList = z.infer<typeof TagList>;
+
+export const PrivacyNotice = z.object({ version: z.string(), text: z.string() });
+export type PrivacyNotice = z.infer<typeof PrivacyNotice>;
+
+export const CollectionList = z.object({ collections: z.array(CollectionSummary) });
+export type CollectionList = z.infer<typeof CollectionList>;
+export const CollectionDetail = CollectionSummary.extend({ items: z.array(CollectionItem) });
+export type CollectionDetail = z.infer<typeof CollectionDetail>;
+export const CollectionItems = z.object({ items: z.array(CollectionItem) });
+export const DocCollections = z.object({ collections: z.array(CollectionSummary.pick({ id: true, name: true })) });

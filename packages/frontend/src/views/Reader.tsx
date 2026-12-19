@@ -7,6 +7,7 @@ import { useReadingProgress } from "../lib/progress.js";
 import { PdfViewer } from "../components/PdfViewer.js";
 import { TextView } from "../components/TextView.js";
 import { ErrorState, Loading } from "../components/States.js";
+import { DocTags } from "../components/DocTags.js";
 import { RelatedPapers } from "../components/RelatedPapers.js";
 import { NotesPanel } from "../components/NotesPanel.js";
 import { SelectionToolbar } from "../components/SelectionToolbar.js";
@@ -75,7 +76,7 @@ function Body({ info }: { info: ReaderInfo }) {
         </div>
       )}
       </div>
-      {showNotes && <div className="side"><NotesPanel notes={notes} title={d.title} pageNow={info.mode === "pdf" ? pageNow : null} selectedId={picked} focusId={commentOn} onJump={jump} unanchored={unanchored} /><RelatedPapers docId={d.id} /></div>}
+      {showNotes && <div className="side"><NotesPanel notes={notes} title={d.title} pageNow={info.mode === "pdf" ? pageNow : null} selectedId={picked} focusId={commentOn} onJump={jump} unanchored={unanchored} /><DocTags docId={d.id} /><RelatedPapers docId={d.id} /></div>}
       </div>
       {pending && <SelectionToolbar pending={pending} onPick={(c, k) => void pick(c, k)} />}
       <div className="row" style={{ marginTop: 16, justifyContent: "space-between" }}>

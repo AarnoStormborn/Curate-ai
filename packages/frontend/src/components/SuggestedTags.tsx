@@ -3,7 +3,7 @@ import { addTag, fetchTagSuggestions } from "../api.js";
 import { useOptional } from "../lib/useOptional.js";
 
 /** Tags voted by the most similar tagged papers in the library. Click to accept, × to ignore. */
-export function SuggestedTags({ docId }: { docId: string }) {
+export function SuggestedTags({ docId, onAdded }: { docId: string; onAdded?: () => void }) {
   const found = useOptional((s) => fetchTagSuggestions(docId, s), (d) => (d.suggestions.length ? d.suggestions : null), docId);
   const [left, setLeft] = useState<{ name: string; votes: number }[]>([]);
   const [added, setAdded] = useState<string[]>([]);
@@ -14,7 +14,7 @@ export function SuggestedTags({ docId }: { docId: string }) {
   const drop = (name: string): void => setLeft((l) => l.filter((t) => t.name !== name));
   const accept = async (name: string): Promise<void> => {
     setErr(false);
-    try { await addTag(docId, name); setAdded((a) => [...a, name]); drop(name); } catch { setErr(true); }
+    try { await addTag(docId, name); setAdded((a) => [...a, name]); drop(name); onAdded?.(); } catch { setErr(true); }
   };
   if (left.length === 0 && added.length === 0) return null;
   return (

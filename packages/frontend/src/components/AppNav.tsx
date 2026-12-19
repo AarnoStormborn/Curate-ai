@@ -13,6 +13,7 @@ export function AppNav() {
           <NavLink to="/home">Desk</NavLink>
           <NavLink to="/library">Library</NavLink>
           <NavLink to="/search">Search</NavLink>
+          <NavLink to="/discover">Discover</NavLink>
           <NavLink to="/graph">Graph</NavLink>
           <NavLink to="/sources">Sources</NavLink>
           <NavLink to="/account">Account</NavLink>

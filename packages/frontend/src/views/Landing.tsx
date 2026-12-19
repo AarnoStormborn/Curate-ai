@@ -50,6 +50,7 @@ export function Landing() {
         <h2 style={{ marginBottom: 8 }}>Start your collection.</h2>
         <p className="muted">Free for students and researchers.</p>
         <Link className="btn primary" to="/login">Get started</Link>
+        <p><small><Link to="/privacy">Privacy</Link></small></p>
       </section>
     </>
   );
