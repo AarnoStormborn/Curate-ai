@@ -15,6 +15,9 @@ import type { SearchMode } from "@curate-ai/shared";
 import { createPiReranker } from "./llm/pi-reranker.js";
 import { createPiExpander } from "./llm/pi-expander.js";
 import { stageRuntimeFromConfig } from "./llm/runtime.js";
+import { backup } from "./services/backup.js";
+import { findOrCreateUser } from "./auth/users.js";
+import { SESSION_COOKIE, createSession } from "./auth/sessions.js";
 
 function printJson(value: unknown): void {
   console.log(JSON.stringify(value, null, 2));
@@ -49,6 +52,45 @@ async function main(): Promise<void> {
       };
       process.on("SIGINT", () => void shutdown());
       process.on("SIGTERM", () => void shutdown());
+      return;
+    }
+
+    case "backup": {
+      const into = args.find((a) => !a.startsWith("--"));
+      if (!into) {
+        console.error("Usage: curate-ai backup <folder> [--keep=7]");
+        process.exit(1);
+      }
+      const keep = Number(args.find((a) => a.startsWith("--keep="))?.split("=")[1] ?? 7);
+      const db = openDb(config.DATABASE_PATH, config.EMBEDDING_DIM);
+      try {
+        printJson(await backup(db, { into, filesDir: config.FILES_DIR, keep: Number.isFinite(keep) ? keep : 7 }));
+      } finally {
+        db.close();
+      }
+      return;
+    }
+
+    // Local testing only: prints a session cookie for an account, so the API can be tried with curl.
+    // Needs AUTH_DEV=true, which the server also refuses to honour on a non-loopback address.
+    case "dev-session": {
+      if (config.AUTH_DEV !== "true") {
+        console.error("dev-session needs AUTH_DEV=true. Do not set it on a server people can reach.");
+        process.exit(1);
+      }
+      const email = args[0];
+      if (!email) {
+        console.error("Usage: curate-ai dev-session <email>");
+        process.exit(1);
+      }
+      const db = openDb(config.DATABASE_PATH, config.EMBEDDING_DIM);
+      const r = findOrCreateUser(db, { provider: "dev", subject: email, email, name: email, avatarUrl: null }, config.ADMIN_EMAILS);
+      if ("denied" in r) {
+        console.error("That account is not allowed.");
+        process.exit(1);
+      }
+      console.log(`${SESSION_COOKIE}=${createSession(db, r.userId, config.SESSION_DAYS).token}`);
+      db.close();
       return;
     }
 

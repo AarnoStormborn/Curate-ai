@@ -140,6 +140,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     TRUST_PROXY: "false",
     MAX_DOCS_PER_USER: 500,
     OPENALEX_MAILTO: "",
+    CONTACT_EMAIL: "",
     FILES_DIR: "./data/test-files",
     MAX_FILE_BYTES: 50 * 1024 * 1024,
     USER_FILE_QUOTA_BYTES: 250 * 1024 * 1024,

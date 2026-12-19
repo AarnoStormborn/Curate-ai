@@ -131,7 +131,7 @@ Removing from library keeps annotations. Deleting a private document removes its
 - Pages are reduced to plain text with Readability; HTML is never stored.
 - A user's own source (matched on the homepage host or a subdomain) is attached to imports via `documents.source_id`.
 - `GET/POST/PATCH/DELETE /api/sources`: name, homepage, type, paid flag, access route, proxy prefix (https only), cost, currency, billing period, renewal date, notes. Unknown fields are rejected, so no `password` can be posted, and notes that look like `password: ...`, `token = ...` are refused. Capped at 200 per user.
-- Still to do in milestone 2: choosing a document's source manually. (Discovery is built; see below.)
+- Milestone 2 is complete: discovery (below) and manual source choice (`PATCH /api/documents/:id`, see the completion notes).
 
 ### As built: milestone 3 (reading), first slice
 
@@ -258,4 +258,15 @@ Migration v9: `collections` and `collection_items`. Private to their owner; dele
 - `GET/POST /api/collections`; `GET/PATCH/DELETE /api/collections/:id` (the detail includes the papers in order with your reading status and percent, and the list shows `count` and `finished`). Names are unique per user ignoring case; 80 characters; description 500; 100 collections per user.
 - `POST /api/collections/:id/items {documentId}` adds at the end (any paper you can see; adding twice is harmless; 500 per collection), `DELETE /api/collections/:id/items/:documentId` removes and closes the gap, `PUT /api/collections/:id/order {documentIds}` reorders and must list every item exactly once.
 - `GET /api/documents/:id/collections` lists which of your collections hold a paper; `GET /api/library?collection=<id>` filters the library. Included in the data export.
+
+### As built: completion and running in Docker
+
+- **Edit a document** `PATCH /api/documents/:id {title?, sourceId?}` (own documents only, strict fields): rename it, or choose which of your sources it came from (`null` clears it). The keyword index is rewritten with the row, so search follows the new title.
+- **Search cache** no longer keeps stale rows: rows are re-read on every search and the in-memory map is capped at 2,000.
+- **Privacy notice** `GET /api/privacy` returns `{version, text}`; set `CONTACT_EMAIL` for the contact and takedown address.
+- **Health** `GET /api/health` now checks the database and returns 503 if it cannot answer; the container health check uses it.
+- **Backups** `backup <folder> [--keep=7]` writes a timestamped folder with a consistent database copy (SQLite online backup, safe while running), the uploaded files and a restore note, then prunes beyond `--keep`. It refuses a folder inside the files folder. Copy the folder off the machine too; a backup on the same disk is not a backup.
+- **Local testing** `dev-session <email>` prints a session cookie for curl; needs `AUTH_DEV=true` and is never reachable in the server itself unless that is set on loopback.
+- **Docker** `docker compose up -d backend` builds and runs the API on `127.0.0.1:4000` as a non-root user, data in the `curate-data` volume (database, files, model cache) and backups in `curate-backups`. First start seeds the public corpus. Set `PUBLIC_URL`, the Google values, `ADMIN_EMAILS` and `TRUST_PROXY` (behind a proxy) in the environment. Restore: stop the container, put `curate.db` and `files/` from a backup folder back in the data volume, start it.
+- **Not built:** text extraction from uploaded PDFs (they stay searchable by title only). It needs a PDF parser run in a worker with memory and time limits, per the security rules above, so it is its own piece of work.
 

@@ -22,6 +22,7 @@ import { organizeRoutes } from "./routes/organize.js";
 import { insightRoutes } from "./routes/insights.js";
 import { discoverRoutes } from "./routes/discover.js";
 import { collectionRoutes } from "./routes/collections.js";
+import { privacyRoutes } from "./routes/privacy.js";
 import { importDiscovery, type DiscoveryDeps } from "./services/discovery.js";
 import { createLocalFileStore, type FileStore } from "./storage/file-store.js";
 import { sourceRoutes } from "./routes/sources.js";
@@ -74,7 +75,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const devLogin = deps.config.AUTH_DEV === "true" && loopback;
   void app.register(authRoutes, { db: deps.db, config: deps.config, google, devLogin, files: deps.files ?? createLocalFileStore(deps.config.FILES_DIR) });
 
-  void app.register(healthRoutes);
+  void app.register(healthRoutes, { db: deps.db });
   void app.register(statsRoutes, { db: deps.db, embedder: deps.embedder });
   void app.register(searchRoutes, { search: deps.search, db: deps.db });
   const safeFetch = deps.safeFetch ?? createSafeFetch();
@@ -108,6 +109,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(organizeRoutes, { db: deps.db });
   void app.register(insightRoutes, { db: deps.db });
   void app.register(collectionRoutes, { db: deps.db });
+  void app.register(privacyRoutes, { contact: deps.config.CONTACT_EMAIL });
   void app.register(discoverRoutes, { deps: discoveryDeps, jobs });
   void app.register(jobRoutes, { jobs });
   void app.register(sourceRoutes, { db: deps.db });
