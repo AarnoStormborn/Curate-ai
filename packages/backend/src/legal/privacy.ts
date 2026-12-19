@@ -10,7 +10,7 @@ Curate AI is a free, non-commercial reading tool. This notice says what it keeps
 ## What we keep about you
 - **Your account:** your name, email address and avatar from Google sign-in, and a session cookie that keeps you signed in. We never see or store your Google password.
 - **What you add:** papers you save, upload or import; your reading progress and time; highlights, notes and tags; collections; and your sources. Sources hold names, links and costs only. **Do not enter passwords, keys or tokens anywhere.**
-- **Files you upload** are private to you. They are never shared with other people, never used to suggest anything to anyone else, and are not searched beyond the title.
+- **Files you upload** are private to you. They are never shared with other people, never used to suggest anything to anyone else, and their text is read on our server so that you can search them. Nobody else can search or see it.
 
 ## Who can see it
 Only you. Your library, notes, files and recommendations are never shown to other users. Suggestions such as related papers and "read next" are worked out on our own server from your own library; no text is sent to an AI service, and nothing here generates text about your reading.

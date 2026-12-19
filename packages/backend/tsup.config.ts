@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: { index: "src/index.ts", "pdf-worker": "src/pdf/worker.ts" },
   format: ["esm"],
   target: "node24",
   clean: true,
