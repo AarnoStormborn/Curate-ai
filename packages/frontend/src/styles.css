@@ -139,3 +139,26 @@ mark.c-green { background: color-mix(in srgb, #3fa66a 28%, transparent); } mark.
 .sourceform label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 120px; }
 .sourceform label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
 .sourceform label.check input { width: auto; }
+
+/* landing: tab pile that tidies into a shelf, and the looping graph */
+.messy { max-width: 760px; margin: auto; padding: 0 20px; }
+.pile { position: relative; height: 250px; border-bottom: 3px solid var(--border); }
+.tab { position: absolute; left: var(--x); top: var(--y); rotate: var(--t); width: 190px; height: 34px; padding: 0 10px; font-size: 13px; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; transition: all .7s cubic-bezier(.3,.8,.3,1); }
+.tidy .tab { left: calc(50% - 160px + var(--i) * 46px); top: calc(250px - var(--h)); rotate: 0deg; width: 40px; height: var(--h); writing-mode: vertical-rl; line-height: 38px; padding: 10px 0; border-radius: 3px; }
+.tidy .tab:nth-child(-n+3) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tidybar { display: flex; justify-content: center; gap: 14px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+@media (max-width: 720px) { .tab { width: 140px; left: calc(var(--x) * .62); } .tidy .tab { left: calc(50% - 160px + var(--i) * 46px); width: 40px; } }
+.graphbox { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 24px; }
+.graphbox svg { display: block; width: 100%; height: auto; }
+.edge { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .4s ease, stroke .3s, stroke-width .3s; opacity: .6; }
+.edge.on { stroke-dashoffset: 0; }
+.edge.hot { stroke: var(--accent); stroke-width: 3; opacity: 1; }
+.node { opacity: 0; transition: opacity .25s; }
+.node.on { opacity: 1; }
+.node circle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; transition: fill .3s, r .3s; }
+.node.reading circle { fill: var(--mark); }
+.node.read circle { fill: var(--accent); }
+.node text { fill: var(--muted); font-size: 13px; text-anchor: middle; }
+.graphbox .legend { padding-top: 10px; border-top: 1px solid var(--border); align-items: center; font-size: 13px; }
+.graphbox .legend button { padding: 3px 12px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .tab, .edge, .node, .node circle { transition: none; } }
