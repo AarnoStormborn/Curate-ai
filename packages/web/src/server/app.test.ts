@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { app } from "./app.js";
+import { ingestFeed } from "./ingest.js";
 import { processJob } from "./jobs.js";
 import { fakeAi, fakeVectors } from "./test-fakes.js";
 import { indexDocument } from "./vectors.js";
@@ -148,6 +149,25 @@ describe("API on D1", () => {
     expect(store.size).toBe(before - 1);
     await a("DELETE", "/me");
     expect([...store.values()].filter((v) => v.namespace !== "public")).toEqual([]);
+  }, 30_000);
+
+  it("ingests a public feed once and limits repeated sign-ins", async () => {
+    const a = await signIn("h@example.test");
+    const rss = `<rss><channel><item><title>Public post</title><link>https://example.com/public/</link><description>Words</description></item></channel></rss>`;
+    vi.stubGlobal("fetch", async () => new Response(rss));
+    try {
+      await ingestFeed(env as never, "rss:BAIR Blog");
+      await ingestFeed(env as never, "rss:BAIR Blog");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const docs = (await a("GET", "/documents")).json.documents.filter((d: any) => d.title === "Public post");
+    expect(docs.map((d: any) => d.url)).toEqual(["https://example.com/public"]);
+    expect((await a("POST", "/ingest", { mode: "seed" })).status).toBe(403);
+
+    let last = 0;
+    for (let i = 0; i < 25; i++) last = (await app.request("http://localhost:3000/api/auth/logout", { method: "POST" }, env)).status;
+    expect(last).toBe(429);
   }, 30_000);
 });
 

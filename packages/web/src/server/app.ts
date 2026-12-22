@@ -7,6 +7,7 @@ import { get } from "./db.js";
 import { SESSION_COOKIE, resolveSession } from "./sessions.js";
 import { parseEmails } from "./users.js";
 import { RuleError } from "./errors.js";
+import { rateLimit } from "./limits.js";
 import { auth } from "./routes/auth.js";
 import { library } from "./routes/library.js";
 import { sources } from "./routes/sources.js";
@@ -40,6 +41,8 @@ app.use(async (c, next) => {
   c.header("cache-control", "private, no-store");
   await next();
 });
+
+app.use(rateLimit);
 
 app.get("/health", async (c) => {
   await get(c.env.DB, "SELECT 1");

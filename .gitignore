@@ -6,11 +6,9 @@ node_modules/
 dist/
 build/
 
-# Runtime data (SQLite db, model cache, artifacts)
-data/
-
-# Env
+# Env and local secrets
 .env
+.dev.vars
 .env.local
 
 # Logs

@@ -2,16 +2,14 @@
   "name": "curate-ai",
   "version": "0.2.0",
   "private": true,
-  "description": "Retrieval-first AI/ML research curation — Fastify + React + SQLite",
+  "description": "Research hub for students and researchers: Next.js on Cloudflare Workers",
   "type": "module",
   "scripts": {
+    "dev": "pnpm --filter @curate-ai/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "dev:backend": "pnpm --filter @curate-ai/backend dev",
-    "dev:frontend": "pnpm --filter @curate-ai/frontend dev",
-    "seed": "pnpm --filter @curate-ai/backend seed",
-    "serve": "pnpm --filter @curate-ai/backend serve"
+    "deploy": "pnpm --filter @curate-ai/web run deploy"
   },
   "engines": {
     "node": ">=24"

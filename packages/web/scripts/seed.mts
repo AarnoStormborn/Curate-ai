@@ -1,7 +1,7 @@
 /** Writes the built-in seed corpus as SQL for a local D1: `pnpm seed:local`. */
 import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { SEED_DOCUMENTS } from "../../backend/src/seed/corpus.ts";
+import { SEED_DOCUMENTS } from "../src/server/seed-corpus.ts";
 
 const q = (v: unknown): string => (v == null ? "NULL" : `'${String(v).replaceAll("'", "''")}'`);
 const sql = SEED_DOCUMENTS.map((d: any) => {

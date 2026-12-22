@@ -1,8 +1,8 @@
-import type { Ai, Queue, R2Bucket, VectorizeIndex } from "@cloudflare/workers-types";
+import type { Ai, RateLimit, Queue, R2Bucket, VectorizeIndex } from "@cloudflare/workers-types";
 import type { DB } from "./db.js";
 
-/** Run a user's job, or (re)index a document. */
-export type QueueMessage = { id: string } | { index: string };
+/** Run a user's job, (re)index a document, or fetch a public feed. */
+export type QueueMessage = { id: string } | { index: string } | { feed: string };
 
 export interface Env {
   DB: DB;
@@ -10,6 +10,9 @@ export interface Env {
   JOBS: Queue<QueueMessage>;
   AI: Ai;
   VECTORS: VectorizeIndex;
+  LIMIT_AUTH: RateLimit;
+  LIMIT_EXPENSIVE: RateLimit;
+  LIMIT_API: RateLimit;
   OPENALEX_MAILTO?: string;
   /** "true" runs jobs in the request process instead of the queue (`next dev` only). */
   JOBS_INLINE?: string;

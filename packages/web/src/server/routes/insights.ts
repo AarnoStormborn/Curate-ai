@@ -1,14 +1,15 @@
 import { Hono } from "hono";
-import { SearchRequest } from "@curate-ai/shared";
+import { IngestRequest, SearchRequest } from "@curate-ai/shared";
 import { searchAnnotations } from "../annotations.js";
 import { all, get } from "../db.js";
 import { getDocument } from "../documents.js";
 import type { App } from "../env.js";
 import { EDGE_KINDS, buildGraph, type EdgeKind } from "../graph.js";
-import { requireUser, userId } from "../http.js";
+import { body, requireUser, userId } from "../http.js";
+import { queueFeeds, queueUnindexed, seed } from "../ingest.js";
 import { noveltyFor, readNext, related, suggestTags } from "../recommend.js";
 import { search } from "../search.js";
-import { EMBEDDING_DIM, EMBEDDING_MODEL, requestIndex } from "../vectors.js";
+import { EMBEDDING_DIM, EMBEDDING_MODEL } from "../vectors.js";
 
 const missing = { error: "not_found" } as const;
 
@@ -97,7 +98,11 @@ export const insights = new Hono<App>()
   // Queue documents that have no vectors yet (the seed corpus, or after a failure). Call until `queued` is 0.
   .post("/admin/reindex", requireUser, async (c) => {
     if (!c.get("user")!.isAdmin) return c.json({ error: "forbidden" }, 403);
-    const rows = await all<{ id: string }>(c.env.DB, "SELECT id FROM documents WHERE id NOT IN (SELECT document_id FROM document_vectors) AND trim(content) != '' LIMIT 100");
-    for (const r of rows) await requestIndex(c.env, r.id);
-    return c.json({ queued: rows.length }, 202);
+    return c.json({ queued: await queueUnindexed(c.env) }, 202);
+  })
+  // Load the bundled corpus, or fetch the feeds now rather than at the next scheduled run.
+  .post("/ingest", requireUser, async (c) => {
+    if (!c.get("user")!.isAdmin) return c.json({ error: "forbidden" }, 403);
+    const { mode, sources } = await body(c, IngestRequest);
+    return c.json({ queued: mode === "seed" ? await seed(c.env) : await queueFeeds(c.env, sources) }, 202);
   });

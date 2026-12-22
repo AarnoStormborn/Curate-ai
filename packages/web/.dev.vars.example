@@ -1,0 +1,10 @@
+# Copy to .dev.vars (not committed). Production values are wrangler vars and secrets.
+# Passwordless sign-in, honoured on localhost only.
+AUTH_DEV=true
+# `next dev` has no queue consumer, so run jobs in-process.
+JOBS_INLINE=true
+# May ingest, reindex and edit the shared corpus.
+# ADMIN_EMAILS=you@example.com
+# Google sign-in is off while empty. Redirect URI: PUBLIC_URL + /api/auth/google/callback
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=

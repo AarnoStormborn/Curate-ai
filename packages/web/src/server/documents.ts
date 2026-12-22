@@ -65,9 +65,9 @@ const indexRow = (db: DB, id: string) =>
 const unindex = (db: DB, id: string) => stmt(db, "DELETE FROM documents_fts WHERE rowid = (SELECT rowid FROM documents WHERE id = ?)", id);
 
 /** Keyword index only; chunks and vectors arrive with semantic search. Returns the existing id for a repeated URL. */
-export async function addDocument(db: DB, input: DocumentInput, ownerId: string, sourceId: string | null = null): Promise<{ documentId: string; skipped: boolean }> {
+export async function addDocument(db: DB, input: DocumentInput, ownerId: string | null, sourceId: string | null = null): Promise<{ documentId: string; skipped: boolean }> {
   if (input.url) {
-    const found = await get<{ id: string }>(db, "SELECT id FROM documents WHERE url = ? AND owner_id = ?", input.url, ownerId);
+    const found = await get<{ id: string }>(db, "SELECT id FROM documents WHERE url = ? AND owner_id IS ?", input.url, ownerId);
     if (found) return { documentId: found.id, skipped: true };
   }
   const id = randomUUID();
