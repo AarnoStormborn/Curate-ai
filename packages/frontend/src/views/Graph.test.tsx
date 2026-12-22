@@ -39,7 +39,7 @@ describe("Graph", () => {
     open();
     await screen.findByText(/4 papers/);
     fireEvent.click(screen.getByRole("button", { name: "○ To read" }));
-    expect(await screen.findByText(/2 papers, 1 connections/)).toBeTruthy();
+    expect(await screen.findByText(/2 papers, 1 connection\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cites" }));
     expect(await screen.findByText(/2 papers, 0 connections/)).toBeTruthy();
   });

@@ -30,7 +30,7 @@ describe("Library", () => {
   it("lists entries with status and progress", async () => {
     mock(lib);
     at("/library", Library);
-    expect(await screen.findByRole("link", { name: "Alpha" })).toBeTruthy();
+    expect(await within(await screen.findByRole("list")).findByRole("link", { name: "Alpha" })).toBeTruthy();
     expect(screen.getByText(/Reading · 40%/)).toBeTruthy();
     expect(calls[0]!.url).toContain("sort=recent");
   });
@@ -38,7 +38,7 @@ describe("Library", () => {
   it("filters by status through the server", async () => {
     mock(lib);
     at("/library", Library);
-    await screen.findByText("Alpha");
+    await screen.findByRole("list");
     fireEvent.click(screen.getByRole("button", { name: "Reading" }));
     await waitFor(() => expect(calls.some((c) => c.url.includes("status=reading"))).toBe(true));
   });
@@ -46,10 +46,10 @@ describe("Library", () => {
   it("changes status and removes after confirming", async () => {
     mock(lib);
     at("/library", Library);
-    await screen.findByText("Alpha");
+    await screen.findByRole("list");
     fireEvent.change(screen.getByLabelText("Status of Beta"), { target: { value: "finished" } });
     await waitFor(() => expect(calls.find((c) => c.m === "PATCH")?.body).toEqual({ status: "finished" }));
-    const row = screen.getByText("Alpha").closest("li")!;
+    const row = within(screen.getByRole("list")).getByText("Alpha").closest("li")!;
     fireEvent.click(within(row).getByRole("button", { name: "Remove" }));
     expect(calls.some((c) => c.m === "DELETE")).toBe(false);
     fireEvent.click(within(row).getByRole("button", { name: "Yes, remove" }));

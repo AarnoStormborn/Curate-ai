@@ -16,7 +16,7 @@ export function RenewalsStrip() {
   if (!soon) return null;
   return (
     <section className="readnext" aria-label="Upcoming renewals">
-      <small>Renewing soon · <Link to="/sources">All sources</Link></small>
+      <small>Renewing soon · <Link to="/graph#sources">All sources</Link></small>
       <ul style={{ listStyle: "none", padding: 0, margin: "6px 0 0" }}>
         {soon.map((s) => <li key={s.id}>{s.name} <small className="renewsoon">{renewalText(s.renewsOn)?.text}</small></li>)}
       </ul>

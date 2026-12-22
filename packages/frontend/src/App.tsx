@@ -1,4 +1,4 @@
-import { createBrowserRouter, createMemoryRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, createMemoryRouter, type RouteObject, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { AuthProvider, RequireAuth } from "./auth.js";
 import { Shell } from "./views/Shell.js";
@@ -7,8 +7,7 @@ import { Login } from "./views/Login.js";
 import Search from "./views/Search.js";
 import { Desk } from "./views/Desk.js";
 import { Reader } from "./views/Reader.js";
-import { Graph } from "./views/Graph.js";
-import { Sources } from "./views/Sources.js";
+import { GraphAndSources } from "./views/GraphAndSources.js";
 import { Library } from "./views/Library.js";
 import { Collections } from "./views/Collections.js";
 import { CollectionView } from "./views/CollectionView.js";
@@ -31,8 +30,8 @@ export const routes: RouteObject[] = [
           { path: "home", Component: Desk },
           { path: "search", Component: Search },
           { path: "read/:docId", Component: Reader },
-          { path: "graph", Component: Graph },
-          { path: "sources", Component: Sources },
+          { path: "graph", Component: GraphAndSources },
+          { path: "sources", element: <Navigate to="/graph#sources" replace /> },
           { path: "library", Component: Library },
           { path: "collections", Component: Collections },
           { path: "collections/:id", Component: CollectionView },

@@ -1,9 +1,10 @@
 import { Link, NavLink } from "react-router";
 import { useAuth } from "../auth.js";
+import { AccountMenu } from "./AccountMenu.js";
 import { ThemeToggle } from "./ThemeToggle.js";
 
 export function AppNav() {
-  const { me, logout } = useAuth();
+  const { me } = useAuth();
   const user = me?.user;
   return (
     <nav className="nav" aria-label="Main">
@@ -11,18 +12,13 @@ export function AppNav() {
       {user ? (
         <>
           <NavLink to="/home">Desk</NavLink>
-          <NavLink to="/library">Library</NavLink>
-          <NavLink to="/search">Search</NavLink>
-          <NavLink to="/discover">Discover</NavLink>
           <NavLink to="/graph">Graph</NavLink>
-          <NavLink to="/sources">Sources</NavLink>
-          <NavLink to="/account">Account</NavLink>
-          <button type="button" onClick={() => void logout()}>Sign out</button>
         </>
       ) : (
         <NavLink to="/login">Sign in</NavLink>
       )}
       <ThemeToggle />
+      <AccountMenu />
     </nav>
   );
 }

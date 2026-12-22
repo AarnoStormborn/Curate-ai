@@ -4,6 +4,7 @@ import type { LibraryEntry, ReadingStatus } from "@curate-ai/shared";
 import { addToCollection, fetchCollections, fetchLibraryEntries, fetchTags, removeFromLibrary, renameDocument, setStatus, type LibrarySort } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
 import { Empty, ErrorState, Loading } from "../components/States.js";
+import { Shelf } from "../components/Shelf.js";
 
 const STATUSES: [string, string][] = [["", "All"], ["unread", "To read"], ["reading", "Reading"], ["finished", "Read"]];
 const LABEL: Record<ReadingStatus, string> = { unread: "To read", reading: "Reading", finished: "Read" };
@@ -89,7 +90,8 @@ function LibraryBody({ status, sort, tag, collection, set }: { status: string; s
 
   return (
     <>
-      <div className="row" style={{ justifyContent: "space-between" }}><h2>Your library</h2><Link to="/collections">Collections</Link></div>
+      <p><Link to="/home">← Desk</Link></p>
+      <div className="blockhead"><h2>Your library</h2><Link className="btn small" to="/collections">Collections</Link></div>
       <div className="gbar">
         <span role="group" aria-label="Status" className="row" style={{ gap: 6 }}>
           {STATUSES.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={status === v} onClick={() => set("status", v)}>{l}</button>)}
@@ -110,13 +112,13 @@ function LibraryBody({ status, sort, tag, collection, set }: { status: string; s
       {state.kind === "error" && <ErrorState message={state.message} onRetry={reload} />}
       {state.kind === "done" && (items.length === 0
         ? <Empty>{status ? "Nothing here yet." : <>Your library is empty. <Link to="/search">Find a paper</Link> to start.</>}</Empty>
-        : <ul className="sourcelist">
+        : <><Shelf items={items} /><ul className="sourcelist">
             {items.map((e) => (
               <Row key={e.documentId} e={e} collections={collections}
                 onStatus={async (s) => { await setStatus(e.documentId, s); status && s !== status ? setItems((l) => l.filter((x) => x.documentId !== e.documentId)) : setItems((l) => l.map((x) => (x.documentId === e.documentId ? { ...x, status: s } : x))); }}
                 onRemove={async () => { await removeFromLibrary(e.documentId); setItems((l) => l.filter((x) => x.documentId !== e.documentId)); }} />
             ))}
-          </ul>)}
+          </ul></>)}
     </>
   );
 }

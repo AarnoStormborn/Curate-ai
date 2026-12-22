@@ -42,7 +42,12 @@ describe("routing and auth", () => {
     mockMe(USER);
     open("/home");
     expect(await screen.findByRole("heading", { name: /your desk/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     expect(screen.getByRole("button", { name: /sign out/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Account settings" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
   });
 
   it("sends a signed-in user away from /login", async () => {

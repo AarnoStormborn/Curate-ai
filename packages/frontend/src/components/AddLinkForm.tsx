@@ -45,7 +45,7 @@ export function AddLinkForm({ onAdded }: { onAdded?: () => void }) {
   };
 
   return (
-    <div>
+    <div className="addform">
       <form className="row" style={{ flexWrap: "nowrap" }} onSubmit={(e) => void submit(e)}>
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste a link or DOI" aria-label="Link or DOI" />
         <button type="submit" disabled={s.k === "working" || !url.trim()}>Add</button>
