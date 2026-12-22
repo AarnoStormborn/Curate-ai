@@ -44,6 +44,12 @@ export async function listDocuments(db: DB, limit: number, offset: number, viewe
   return (await all<DocumentRow>(db, `SELECT * FROM documents WHERE ${VISIBLE} ORDER BY created_at DESC LIMIT ? OFFSET ?`, viewer, limit, offset)).map(rowToDocument);
 }
 
+export const MAX_DOCS_PER_USER = 1000;
+
+export async function countOwned(db: DB, ownerId: string): Promise<number> {
+  return (await get<{ n: number }>(db, "SELECT COUNT(*) AS n FROM documents WHERE owner_id = ?", ownerId))!.n;
+}
+
 /** Who owns a document: null = public, undefined = no such document. */
 export async function documentOwner(db: DB, id: string): Promise<string | null | undefined> {
   return (await get<{ owner_id: string | null }>(db, "SELECT owner_id FROM documents WHERE id = ?", id))?.owner_id;
@@ -59,7 +65,7 @@ const indexRow = (db: DB, id: string) =>
 const unindex = (db: DB, id: string) => stmt(db, "DELETE FROM documents_fts WHERE rowid = (SELECT rowid FROM documents WHERE id = ?)", id);
 
 /** Keyword index only; chunks and vectors arrive with semantic search. Returns the existing id for a repeated URL. */
-export async function addDocument(db: DB, input: DocumentInput, ownerId: string): Promise<{ documentId: string; skipped: boolean }> {
+export async function addDocument(db: DB, input: DocumentInput, ownerId: string, sourceId: string | null = null): Promise<{ documentId: string; skipped: boolean }> {
   if (input.url) {
     const found = await get<{ id: string }>(db, "SELECT id FROM documents WHERE url = ? AND owner_id = ?", input.url, ownerId);
     if (found) return { documentId: found.id, skipped: true };
@@ -68,9 +74,9 @@ export async function addDocument(db: DB, input: DocumentInput, ownerId: string)
   await db.batch([
     stmt(
       db,
-      `INSERT INTO documents (id, owner_id, title, url, source, source_type, summary, content, tags, metadata, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, ownerId, input.title, input.url ?? null, input.source, input.sourceType, input.summary ?? null, input.content,
+      `INSERT INTO documents (id, owner_id, source_id, title, url, source, source_type, summary, content, tags, metadata, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, ownerId, sourceId, input.title, input.url ?? null, input.source, input.sourceType, input.summary ?? null, input.content,
       JSON.stringify(input.tags), JSON.stringify(input.metadata), input.publishedAt ?? null,
     ),
     indexRow(db, id),

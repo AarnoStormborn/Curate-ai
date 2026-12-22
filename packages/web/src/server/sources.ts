@@ -80,3 +80,27 @@ export async function updateSource(db: DB, userId: string, id: string, patch: So
 export async function deleteSource(db: DB, userId: string, id: string): Promise<boolean> {
   return (await run(db, "DELETE FROM sources WHERE id = ? AND user_id = ?", id, userId)) > 0;
 }
+
+/**
+ * The user's source whose homepage covers this URL: same host, or a subdomain of it.
+ * Used to tag an imported link with where it came from (paywalled journals, institutional databases).
+ */
+export async function findSourceForUrl(db: DB, userId: string, url: string): Promise<SourceRecord | null> {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  for (const s of await listSources(db, userId)) {
+    if (!s.homepageUrl) continue;
+    let h: string;
+    try {
+      h = new URL(s.homepageUrl).hostname.toLowerCase().replace(/^www\./, "");
+    } catch {
+      continue;
+    }
+    if (host === h || host.endsWith(`.${h}`)) return s;
+  }
+  return null;
+}

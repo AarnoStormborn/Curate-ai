@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "../lib/router.js";
 import { ApiError, uploadPdf } from "../api.js";
 
-const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_BYTES = 25 * 1024 * 1024;
 
 const MESSAGES: Record<string, string> = {
   quota_exceeded: "You've used all your file storage. Remove a PDF to make room.",
@@ -18,7 +18,7 @@ export function UploadPdf({ onAdded }: { onAdded?: () => void }) {
 
   const pick = async (file: File | undefined): Promise<void> => {
     if (!file) return;
-    if (file.size > MAX_BYTES) return setS({ k: "error", message: "That file is over 50 MB." });
+    if (file.size > MAX_BYTES) return setS({ k: "error", message: "That file is over 25 MB." });
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return setS({ k: "error", message: "Only PDF files can be uploaded." });
     setS({ k: "working" });
     try {

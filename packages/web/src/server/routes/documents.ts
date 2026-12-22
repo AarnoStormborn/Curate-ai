@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { deleteCookie } from "hono/cookie";
 import { DocumentInput, DocumentPatch } from "@curate-ai/shared";
 import { deleteUser, exportUser } from "../account.js";
-import { all, get } from "../db.js";
-import { addDocument, deleteDocument, documentOwner, editDocument, getDocument, listDocuments } from "../documents.js";
+import { all } from "../db.js";
+import { MAX_DOCS_PER_USER, addDocument, countOwned, deleteDocument, documentOwner, editDocument, getDocument, listDocuments } from "../documents.js";
 import type { App } from "../env.js";
 import { body, requireUser, secure, userId } from "../http.js";
 import { PRIVACY_VERSION, privacyNotice } from "../legal/privacy.js";
@@ -12,7 +12,6 @@ import { getSource } from "../sources.js";
 import { buildWorkbench } from "../workbench.js";
 
 const missing = { error: "not_found" } as const;
-const MAX_DOCS_PER_USER = 1000;
 
 export const documents = new Hono<App>()
   .get("/documents", async (c) => {
@@ -31,8 +30,7 @@ export const documents = new Hono<App>()
   // Anything a user adds is private to them.
   .post("/documents", requireUser, async (c) => {
     const input = await body(c, DocumentInput);
-    const { n } = (await get<{ n: number }>(c.env.DB, "SELECT COUNT(*) AS n FROM documents WHERE owner_id = ?", userId(c)))!;
-    if (n >= MAX_DOCS_PER_USER) return c.json({ error: "document_limit_reached", limit: MAX_DOCS_PER_USER }, 429);
+    if ((await countOwned(c.env.DB, userId(c))) >= MAX_DOCS_PER_USER) return c.json({ error: "document_limit_reached", limit: MAX_DOCS_PER_USER }, 429);
     const out = await addDocument(c.env.DB, { ...input, sourceType: "manual" }, userId(c));
     if (out.skipped) return c.json({ error: "duplicate_url", documentId: out.documentId }, 409);
     return c.json({ documentId: out.documentId, chunkCount: 0 }, 201);

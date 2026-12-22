@@ -29,8 +29,9 @@ Cloudflare account on Workers Paid, `wrangler login`, Google OAuth credentials, 
 Vectorize and Workers AI have no local emulation, so phase 4 needs the account for development.
 
 ## Status (2026-12-23)
-Phases 1 and 2 are done. `pnpm --filter @curate-ai/web test` covers the API against a local D1;
-`db:local`, `seed:local`, `dev` run the app. Put `AUTH_DEV=true` in `packages/web/.dev.vars`.
+Phases 1 to 3 are done. `pnpm --filter @curate-ai/web test` covers the API against a local D1;
+`db:local`, `seed:local`, `dev` run the app. Put `AUTH_DEV=true` and `JOBS_INLINE=true` in
+`packages/web/.dev.vars` (`next dev` has no queue consumer).
 
 Still open:
 - Component tests were not carried over from `frontend` (only `lib` tests).
@@ -38,3 +39,7 @@ Still open:
 - Documents added by hand have no chunks yet: phase 4 must chunk and embed existing documents.
 - The privacy notice says suggestions run on our own server. Update it for Cloudflare and
   Workers AI (which receives document text) before deploy.
+- Uploads are capped at 25 MB (was 50) because a Worker has 128 MB of memory.
+- arXiv calls are spaced per Worker instance; the job queue runs one at a time.
+- Before deploy: `wrangler queues create curate-ai-jobs`, create the R2 bucket and D1 database,
+  set `OPENALEX_MAILTO` and `PUBLIC_URL`.

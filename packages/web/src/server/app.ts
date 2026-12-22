@@ -12,6 +12,7 @@ import { library } from "./routes/library.js";
 import { sources } from "./routes/sources.js";
 import { notes } from "./routes/notes.js";
 import { collections } from "./routes/collections.js";
+import { files } from "./routes/files.js";
 import { documents } from "./routes/documents.js";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -44,6 +45,7 @@ app.get("/health", async (c) => {
   return c.json({ status: "ok", service: "curate-ai" });
 });
 app.route("/", auth);
+app.route("/", files);
 app.route("/", sources);
 app.route("/", library);
 app.route("/", notes);

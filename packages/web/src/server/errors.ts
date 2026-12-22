@@ -11,3 +11,6 @@ export class RuleError extends Error {
     this.error = error;
   }
 }
+
+/** A job failure whose message is safe to show the user. Anything else is replaced by a generic one. */
+export class UserFacingError extends Error {}

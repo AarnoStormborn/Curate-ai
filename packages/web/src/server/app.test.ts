@@ -3,9 +3,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { app } from "./app.js";
+import { processJob } from "./jobs.js";
 
 const dir = mkdtempSync(join(tmpdir(), "curate-d1-"));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy>>;
@@ -14,7 +15,7 @@ let env: Record<string, unknown>;
 beforeAll(async () => {
   execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "curate-ai", "--local", "--persist-to", dir], { stdio: "ignore", env: { ...process.env, CI: "1" } });
   proxy = await getPlatformProxy({ persist: { path: join(dir, "v3") } });
-  env = { ...(proxy.env as Record<string, unknown>), AUTH_DEV: "true", PUBLIC_URL: "http://localhost:3000", ADMIN_EMAILS: "", SIGNUP_ALLOWLIST: "" };
+  env = { ...(proxy.env as Record<string, unknown>), AUTH_DEV: "true", PUBLIC_URL: "http://localhost:3000", ADMIN_EMAILS: "", SIGNUP_ALLOWLIST: "", JOBS_INLINE: "false" };
 }, 60_000);
 afterAll(async () => {
   await proxy?.dispose();
@@ -24,10 +25,11 @@ afterAll(async () => {
 async function signIn(email: string) {
   const res = await app.request("http://localhost:3000/api/auth/dev-login", { method: "POST", body: JSON.stringify({ email }) }, env);
   const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
-  return async (method: string, path: string, body?: unknown) => {
-    const r = await app.request(`http://localhost:3000/api${path}`, { method, headers: { cookie }, ...(body ? { body: JSON.stringify(body) } : {}) }, env);
+  return async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const r = await app.request(`http://localhost:3000/api${path}`, { method, headers: { cookie, ...headers }, ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}) }, env);
     const text = await r.text();
-    return { status: r.status, json: text ? (JSON.parse(text) as any) : null };
+    const isJson = r.headers.get("content-type")?.includes("json");
+    return { status: r.status, text, json: isJson && text ? (JSON.parse(text) as any) : null };
   };
 }
 
@@ -76,4 +78,64 @@ describe("API on D1", () => {
       expect([table, row.n]).toEqual([table, 0]);
     }
   }, 30_000);
+
+  it("stores a PDF for its owner only and makes its text searchable", async () => {
+    const a = await signIn("c@example.test");
+    const b = await signIn("d@example.test");
+    const form = new FormData();
+    form.append("file", new File([tinyPdf("Transformers compress long sequences. ".repeat(10))], "My_paper.pdf", { type: "application/pdf" }));
+    const up = await a("POST", "/documents/upload", form);
+    expect(up.status).toBe(201);
+    const { documentId, fileId } = up.json;
+    expect((await b("GET", `/files/${fileId}`)).status).toBe(404);
+    const part = await a("GET", `/files/${fileId}`, undefined, { range: "bytes=0-4" });
+    expect([part.status, part.text]).toEqual([206, "%PDF-"]);
+
+    const job = await (env.DB as any).prepare("SELECT id FROM jobs WHERE type = 'extract-text'").first();
+    await processJob(env as never, job.id);
+    expect((await a("GET", `/jobs/${job.id}`)).json).toMatchObject({ status: "done", documentId });
+    expect((await a("GET", `/documents/${documentId}`)).json.document.content).toContain("Transformers compress");
+
+    expect((await a("DELETE", "/me")).status).toBe(204);
+    expect((await (env.FILES as any).list()).objects).toHaveLength(0);
+  }, 30_000);
+
+  it("imports a link as a private document and refuses internal addresses", async () => {
+    const a = await signIn("e@example.test");
+    const html = `<html><head><title>On sparse attention</title></head><body><article><p>${"Sparse attention keeps only the useful weights. ".repeat(20)}</p></article></body></html>`;
+    vi.stubGlobal("fetch", async () => new Response(html, { headers: { "content-type": "text/html" } }));
+    try {
+      for (const [url, status] of [["https://example.com/post?utm_source=x", "done"], ["http://127.0.0.1/admin", "failed"]] as const) {
+        const { jobId } = (await a("POST", "/documents/url", { url })).json;
+        await processJob(env as never, jobId);
+        expect((await a("GET", `/jobs/${jobId}`)).json.status).toBe(status);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const docs = (await a("GET", "/documents")).json.documents;
+    expect(docs.map((d: any) => [d.title, d.url])).toEqual([["On sparse attention", "https://example.com/post"]]);
+  }, 30_000);
 });
+
+/** A one-page PDF with one line of text. */
+function tinyPdf(line: string): Uint8Array<ArrayBuffer> {
+  const stream = `BT /F1 8 Tf 10 100 Td (${line}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 3000 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((o, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new TextEncoder().encode(pdf);
+}
