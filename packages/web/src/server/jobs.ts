@@ -6,6 +6,7 @@ import type { Env } from "./env.js";
 import { RuleError, UserFacingError } from "./errors.js";
 import { extractText } from "./extract.js";
 import { importUrl } from "./url-import.js";
+import { requestIndex } from "./vectors.js";
 
 export const MAX_ACTIVE_JOBS = 5;
 const MAX_ATTEMPTS = 3;
@@ -62,6 +63,7 @@ export async function processJob(env: Env, id: string): Promise<void> {
       job.type === "import-url" ? await importUrl(env.DB, job.user_id, p)
       : job.type === "extract-text" ? await extractText(env, job.user_id, p.documentId)
       : await importDiscovery(env.DB, env.OPENALEX_MAILTO ?? "", job.user_id, p);
+    if (!("status" in result && result.status === "duplicate")) await requestIndex(env, result.documentId);
     await finish("succeeded", result, null);
   } catch (e) {
     if (!(e instanceof UserFacingError)) console.error(`job ${id} (${job.type}) failed`, e);

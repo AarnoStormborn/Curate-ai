@@ -9,6 +9,9 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // database_id is filled in after `wrangler d1 create curate-ai`; local dev ignores it.
   "d1_databases": [{ "binding": "DB", "database_name": "curate-ai", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  // Neither has a local simulation: `remote` uses your Cloudflare account, also in development.
+  "ai": { "binding": "AI", "remote": true },
+  "vectorize": [{ "binding": "VECTORS", "index_name": "curate-ai-chunks", "remote": true }],
   "queues": {
     "producers": [{ "binding": "JOBS", "queue": "curate-ai-jobs" }],
     // One job at a time: keeps arXiv calls spaced and memory use predictable.

@@ -1,5 +1,6 @@
 import { all, get, stmt, type DB } from "./db.js";
 import type { Env } from "./env.js";
+import { removeVectors } from "./vectors.js";
 
 /** Everything we hold about a user. Grows as per-user tables are added. */
 export async function exportUser(db: DB, userId: string): Promise<Record<string, unknown>> {
@@ -22,6 +23,8 @@ export async function exportUser(db: DB, userId: string): Promise<Record<string,
 export async function deleteUser(env: Env, userId: string): Promise<void> {
   const db = env.DB;
   const keys = (await all<{ storage_key: string }>(db, "SELECT storage_key FROM files WHERE user_id = ?", userId)).map((r) => r.storage_key);
+  const owned = await all<{ id: string }>(db, "SELECT id FROM documents WHERE owner_id = ?", userId);
+  await removeVectors(env, owned.map((d) => d.id));
   // The keyword index does not cascade; everything else follows the user row.
   await db.batch([
     stmt(db, "DELETE FROM documents_fts WHERE rowid IN (SELECT rowid FROM documents WHERE owner_id = ?)", userId),

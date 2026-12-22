@@ -1,10 +1,15 @@
-import type { Queue, R2Bucket } from "@cloudflare/workers-types";
+import type { Ai, Queue, R2Bucket, VectorizeIndex } from "@cloudflare/workers-types";
 import type { DB } from "./db.js";
+
+/** Run a user's job, or (re)index a document. */
+export type QueueMessage = { id: string } | { index: string };
 
 export interface Env {
   DB: DB;
   FILES: R2Bucket;
-  JOBS: Queue<{ id: string }>;
+  JOBS: Queue<QueueMessage>;
+  AI: Ai;
+  VECTORS: VectorizeIndex;
   OPENALEX_MAILTO?: string;
   /** "true" runs jobs in the request process instead of the queue (`next dev` only). */
   JOBS_INLINE?: string;

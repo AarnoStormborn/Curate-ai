@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { app } from "./app.js";
 import { processJob } from "./jobs.js";
+import { fakeAi, fakeVectors } from "./test-fakes.js";
+import { indexDocument } from "./vectors.js";
 
 const dir = mkdtempSync(join(tmpdir(), "curate-d1-"));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy>>;
@@ -14,8 +16,8 @@ let env: Record<string, unknown>;
 
 beforeAll(async () => {
   execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "curate-ai", "--local", "--persist-to", dir], { stdio: "ignore", env: { ...process.env, CI: "1" } });
-  proxy = await getPlatformProxy({ persist: { path: join(dir, "v3") } });
-  env = { ...(proxy.env as Record<string, unknown>), AUTH_DEV: "true", PUBLIC_URL: "http://localhost:3000", ADMIN_EMAILS: "", SIGNUP_ALLOWLIST: "", JOBS_INLINE: "false" };
+  proxy = await getPlatformProxy({ persist: { path: join(dir, "v3") }, remoteBindings: false });
+  env = { ...(proxy.env as Record<string, unknown>), AUTH_DEV: "true", PUBLIC_URL: "http://localhost:3000", ADMIN_EMAILS: "", SIGNUP_ALLOWLIST: "", JOBS_INLINE: "false", AI: fakeAi, VECTORS: fakeVectors() };
 }, 60_000);
 afterAll(async () => {
   await proxy?.dispose();
@@ -115,6 +117,37 @@ describe("API on D1", () => {
     }
     const docs = (await a("GET", "/documents")).json.documents;
     expect(docs.map((d: any) => [d.title, d.url])).toEqual([["On sparse attention", "https://example.com/post"]]);
+  }, 30_000);
+
+  it("searches by meaning within what the viewer may see, and forgets deleted documents", async () => {
+    const a = await signIn("f@example.test");
+    const b = await signIn("g@example.test");
+    const add = async (title: string, content: string) => {
+      const id = (await a("POST", "/documents", { title, content, source: "me", sourceType: "manual" })).json.documentId as string;
+      await indexDocument(env as never, id);
+      return id;
+    };
+    const one = await add("Glacier melt", "Polar glacier melt raises global sea level in every scenario.");
+    const two = await add("Ice sheets", "Polar glacier melt raises global sea level in every projection.");
+    await add("Qubits", "Superconducting qubits decohere through dielectric loss.");
+
+    const found = (await a("GET", "/search?q=glacier+sea+level")).json;
+    expect(found.results.slice(0, 2).map((r: any) => r.documentId).sort()).toEqual([one, two].sort());
+    expect(found.results[0].score.from).toEqual(["bm25", "vector"]);
+    expect((await b("GET", "/search?q=glacier+sea+level")).json.results).toEqual([]);
+    expect((await a("GET", `/documents/${one}/related`)).json.related.map((r: any) => r.documentId)).toEqual([two]);
+
+    await a("PUT", `/library/${one}`);
+    await a("PUT", `/library/${two}`);
+    expect((await a("GET", "/graph?types=similar")).json.nodes).toHaveLength(2);
+    expect((await a("GET", "/recommendations/next")).status).toBe(200);
+
+    const store = (env.VECTORS as ReturnType<typeof fakeVectors>).store;
+    const before = store.size;
+    await a("DELETE", `/documents/${one}`);
+    expect(store.size).toBe(before - 1);
+    await a("DELETE", "/me");
+    expect([...store.values()].filter((v) => v.namespace !== "public")).toEqual([]);
   }, 30_000);
 });
 

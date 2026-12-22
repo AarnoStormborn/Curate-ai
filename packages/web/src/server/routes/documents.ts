@@ -9,6 +9,7 @@ import { body, requireUser, secure, userId } from "../http.js";
 import { PRIVACY_VERSION, privacyNotice } from "../legal/privacy.js";
 import { SESSION_COOKIE } from "../sessions.js";
 import { getSource } from "../sources.js";
+import { removeVectors, requestIndex } from "../vectors.js";
 import { buildWorkbench } from "../workbench.js";
 
 const missing = { error: "not_found" } as const;
@@ -33,6 +34,7 @@ export const documents = new Hono<App>()
     if ((await countOwned(c.env.DB, userId(c))) >= MAX_DOCS_PER_USER) return c.json({ error: "document_limit_reached", limit: MAX_DOCS_PER_USER }, 429);
     const out = await addDocument(c.env.DB, { ...input, sourceType: "manual" }, userId(c));
     if (out.skipped) return c.json({ error: "duplicate_url", documentId: out.documentId }, 409);
+    await requestIndex(c.env, out.documentId);
     return c.json({ documentId: out.documentId, chunkCount: 0 }, 201);
   })
   .patch("/documents/:id", requireUser, async (c) => {
@@ -51,6 +53,7 @@ export const documents = new Hono<App>()
     if (owner === undefined || (owner !== null && owner !== userId(c))) return c.json(missing, 404);
     if (owner === null && !c.get("user")!.isAdmin) return c.json({ error: "forbidden" }, 403);
     const keys = (await all<{ storage_key: string }>(c.env.DB, "SELECT storage_key FROM files WHERE document_id = ?", id)).map((r) => r.storage_key);
+    await removeVectors(c.env, [id]);
     await deleteDocument(c.env.DB, id);
     if (keys.length) await c.env.FILES.delete(keys);
     return c.body(null, 204);

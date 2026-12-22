@@ -8,6 +8,7 @@ import type { App } from "../env.js";
 import { body, requireUser, userId } from "../http.js";
 import { MAX_ACTIVE_JOBS, activeJobs, enqueue } from "../jobs.js";
 import { parseRange } from "../range.js";
+import { requestIndex } from "../vectors.js";
 
 // A Worker has 128 MB of memory and both upload and text extraction hold the whole file.
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -63,6 +64,7 @@ async function upload(c: Context<App>, documentId: string | null): Promise<Respo
     if (!documentId) await deleteDocument(c.env.DB, docId);
     throw e;
   }
+  if (!documentId) await requestIndex(c.env, docId);
   // Searchable text is a bonus: the upload has succeeded, so a full queue is not an error.
   if ((await activeJobs(c.env, uid)) < MAX_ACTIVE_JOBS) await enqueue(c.env, "extract-text", uid, { documentId: docId }).catch((e) => console.warn("could not queue extraction", e));
   return c.json({ documentId: docId, fileId: id, bytes: bytes.length }, 201);

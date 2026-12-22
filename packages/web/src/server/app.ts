@@ -13,6 +13,7 @@ import { sources } from "./routes/sources.js";
 import { notes } from "./routes/notes.js";
 import { collections } from "./routes/collections.js";
 import { files } from "./routes/files.js";
+import { insights } from "./routes/insights.js";
 import { documents } from "./routes/documents.js";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -47,6 +48,7 @@ app.get("/health", async (c) => {
 app.route("/", auth);
 app.route("/", files);
 app.route("/", sources);
+app.route("/", insights);
 app.route("/", library);
 app.route("/", notes);
 app.route("/", collections);
