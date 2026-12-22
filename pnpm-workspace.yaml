@@ -10,6 +10,7 @@ allowBuilds:
   protobufjs: true
   sharp: true
   sqlite-vec: true
+  workerd: true
 
 minimumReleaseAgeExclude:
   - '@earendil-works/pi-agent-core@0.84.3'
