@@ -2,6 +2,7 @@ const MAX = 40;
 
 /** One segment per page (bucketed above 40 pages): filled = read, dark = where you are. */
 export function PageStrip({ pageCount, pagesRead, current, small = false }: { pageCount: number; pagesRead: number[]; current?: number | null; small?: boolean }) {
+  if (pageCount < 2) return null;
   const n = Math.min(pageCount, MAX);
   const per = pageCount / n;
   const read = new Set(pagesRead);

@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "../lib/router.js";
 import type { LibraryEntry, ReadingStatus } from "@curate-ai/shared";
 import { addToCollection, fetchCollections, fetchLibraryEntries, fetchTags, removeFromLibrary, renameDocument, setStatus, type LibrarySort } from "../api.js";
-import { useAsync } from "../lib/useAsync.js";
+import { clearCache, mutateCache, useAsync } from "../lib/useAsync.js";
+import { useHidden } from "../lib/useHidden.js";
 import { Empty, ErrorState, Loading } from "../components/States.js";
 import { Shelf } from "../components/Shelf.js";
+import { undoable } from "../lib/toast.js";
 
 const STATUSES: [string, string][] = [["", "All"], ["unread", "To read"], ["reading", "Reading"], ["finished", "Read"]];
 const LABEL: Record<ReadingStatus, string> = { unread: "To read", reading: "Reading", finished: "Read" };
@@ -12,7 +14,7 @@ const SORTS: [LibrarySort, string][] = [["recent", "Recently read"], ["saved", "
 
 const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 
-function Row({ e, onStatus, onRemove, collections }: { e: LibraryEntry; onStatus: (s: ReadingStatus) => Promise<void>; onRemove: () => Promise<void>; collections: { id: string; name: string }[] }) {
+function Row({ e, onStatus, onRemove, collections }: { e: LibraryEntry; onStatus: (s: ReadingStatus) => Promise<void>; onRemove: () => void; collections: { id: string; name: string }[] }) {
   const [title, setTitle] = useState(e.title);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(e.title);
@@ -22,9 +24,8 @@ function Row({ e, onStatus, onRemove, collections }: { e: LibraryEntry; onStatus
     if (!t || t === title) return setEditing(false);
     void renameDocument(e.documentId, t).then(() => { setTitle(t); setEditing(false); }).catch(() => setErr(true));
   };
-  const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState(false);
-  const act = (p: Promise<void>): void => void p.catch(() => { setErr(true); setConfirm(false); });
+  const act = (p: Promise<void>): void => void p.catch(() => setErr(true));
   const meta = [e.source, LABEL[e.status], e.percent != null && e.percent > 0 ? `${e.percent}%` : "", e.lastReadAt ? `last read ${day(e.lastReadAt)}` : `saved ${day(e.savedAt)}`].filter(Boolean).join(" · ");
   return (
     <li className="item">
@@ -52,13 +53,7 @@ function Row({ e, onStatus, onRemove, collections }: { e: LibraryEntry; onStatus
             {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
-        {confirm ? (
-          <>
-            <small>Remove from your library? Your notes are kept.</small>
-            <button type="button" className="linkbtn" onClick={() => act(onRemove())}>Yes, remove</button>
-            <button type="button" className="linkbtn" onClick={() => setConfirm(false)}>No</button>
-          </>
-        ) : <button type="button" className="linkbtn" onClick={() => setConfirm(true)}>Remove</button>}
+        <button type="button" className="linkbtn" onClick={onRemove}>Remove</button>
         {err && <small role="alert">Couldn't update. Try again.</small>}
       </div>
     </li>
@@ -81,12 +76,14 @@ export function Library() {
 }
 
 function LibraryBody({ status, sort, tag, collection, set }: { status: string; sort: LibrarySort; tag: string; collection: string; set: (k: string, v: string) => void }) {
-  const [state, reload] = useAsync((s) => fetchLibraryEntries({ status, sort, tag, collection }, s));
-  const [tags] = useAsync((s) => fetchTags(s));
-  const [cols] = useAsync((s) => fetchCollections(s));
+  const [state, reload] = useAsync((s) => fetchLibraryEntries({ status, sort, tag, collection }, s), `library:${status}|${sort}|${tag}|${collection}`);
+  const [tags] = useAsync((s) => fetchTags(s), "tags");
+  const [cols] = useAsync((s) => fetchCollections(s), "collections");
   const collections = cols.kind === "done" ? cols.data : [];
   const [items, setItems] = useState<LibraryEntry[]>([]);
   useEffect(() => { if (state.kind === "done") setItems(state.data); }, [state]);
+  const hidden = useHidden();
+  const shown = items.filter((e) => !hidden.has(e.documentId));
 
   return (
     <>
@@ -110,13 +107,20 @@ function LibraryBody({ status, sort, tag, collection, set }: { status: string; s
       {collection && <p><small>Showing one collection. <button type="button" className="linkbtn" onClick={() => set("collection", "")}>Show everything</button></small></p>}
       {state.kind === "loading" && <Loading />}
       {state.kind === "error" && <ErrorState message={state.message} onRetry={reload} />}
-      {state.kind === "done" && (items.length === 0
+      {state.kind === "done" && (shown.length === 0
         ? <Empty>{status ? "Nothing here yet." : <>Your library is empty. <Link to="/search">Find a paper</Link> to start.</>}</Empty>
-        : <><Shelf items={items} /><ul className="sourcelist">
-            {items.map((e) => (
+        : <><Shelf items={shown} /><ul className="sourcelist">
+            {shown.map((e) => (
               <Row key={e.documentId} e={e} collections={collections}
-                onStatus={async (s) => { await setStatus(e.documentId, s); status && s !== status ? setItems((l) => l.filter((x) => x.documentId !== e.documentId)) : setItems((l) => l.map((x) => (x.documentId === e.documentId ? { ...x, status: s } : x))); }}
-                onRemove={async () => { await removeFromLibrary(e.documentId); setItems((l) => l.filter((x) => x.documentId !== e.documentId)); }} />
+                onStatus={async (s) => {
+                  const before = items;
+                  setItems((l) => (status && s !== status ? l.filter((x) => x.documentId !== e.documentId) : l.map((x) => (x.documentId === e.documentId ? { ...x, status: s } : x))));
+                  try { await setStatus(e.documentId, s); clearCache(); } catch (x) { setItems(before); throw x; }
+                }}
+                onRemove={() => undoable(e.documentId, "Removed from your library. Notes are kept.", async () => {
+                  await removeFromLibrary(e.documentId);
+                  mutateCache<LibraryEntry[]>("library:", (l) => l.filter((x) => x.documentId !== e.documentId));
+                })} />
             ))}
           </ul></>)}
     </>

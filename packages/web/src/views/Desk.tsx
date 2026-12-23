@@ -1,5 +1,6 @@
 import { Link } from "../lib/router.js";
 import { fetchLibraryEntries, fetchWorkbench } from "../api.js";
+import { useHidden } from "../lib/useHidden.js";
 import { useAsync } from "../lib/useAsync.js";
 import { AddLinkForm } from "../components/AddLinkForm.js";
 import { DeskSearch, useDeskQuery } from "../components/DeskSearch.js";
@@ -14,11 +15,12 @@ import { Empty, ErrorState, Loading } from "../components/States.js";
 const TOP = 5;
 
 export function Desk() {
-  const [wb, reloadWb] = useAsync(fetchWorkbench);
-  const [lib, reloadLib] = useAsync((s) => fetchLibraryEntries({ sort: "recent" }, s));
+  const [wb, reloadWb] = useAsync(fetchWorkbench, "workbench");
+  const [lib, reloadLib] = useAsync((s) => fetchLibraryEntries({ sort: "recent" }, s), "library:recent");
   const [q, setQ] = useDeskQuery();
   const reload = (): void => { reloadWb(); reloadLib(); };
-  const items = lib.kind === "done" ? lib.data : [];
+  const hidden = useHidden();
+  const items = lib.kind === "done" ? lib.data.filter((e) => !hidden.has(e.documentId)) : [];
 
   const sub =
     wb.kind === "done"

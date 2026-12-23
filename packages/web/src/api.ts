@@ -168,7 +168,7 @@ export async function updateAnnotation(id: string, patch: { bodyMd?: string; col
 }
 
 export async function deleteAnnotation(id: string): Promise<void> {
-  await request(`/annotations/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request(`/annotations/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true });
 }
 
 /** Everything in the library; edge types are filtered in the browser so toggling is instant. */
@@ -208,7 +208,7 @@ export async function fetchLibraryEntries(opts: { status?: string; sort?: Librar
 }
 
 export async function removeFromLibrary(docId: string): Promise<void> {
-  await request(`/library/${encodeURIComponent(docId)}`, { method: "DELETE" });
+  await request(`/library/${encodeURIComponent(docId)}`, { method: "DELETE", keepalive: true });
 }
 
 export async function fetchUsage(signal?: AbortSignal): Promise<Usage> {

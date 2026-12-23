@@ -25,7 +25,7 @@ The service runs on Cloudflare, which stores your data and files. To make search
 - Nothing is sold, and nothing is used for advertising.
 
 ## Uploads and rights
-Upload only papers you are allowed to read and keep. We host your copy for you alone. If you are a rights holder and want something removed, ${reach}
+Upload only papers you are allowed to read and keep. We host your copy for you alone. If you are a rights holder and want something removed: ${reach.charAt(0).toLowerCase() + reach.slice(1)}
 
 ## Keeping and deleting
 You can download everything we hold about you, and delete your account, at any time. Deleting your account removes your documents, files, notes, tags, collections, sources and sessions. Backups made by the operator are rotated and do not outlive the retention the operator sets.

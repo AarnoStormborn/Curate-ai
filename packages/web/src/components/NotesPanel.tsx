@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Annotation, AnnotationColor } from "@curate-ai/shared";
 import type { Notes } from "../lib/useAnnotations.js";
 import { notesToMarkdown, sortNotes } from "../lib/anchors.js";
+import { undoable } from "../lib/toast.js";
+import { useHidden } from "../lib/useHidden.js";
 
 const COLORS: AnnotationColor[] = ["yellow", "green", "blue", "pink"];
 
-function Card({ a, replies, notes, selected, focus, lost, onJump }: {
-  a: Annotation; replies: Annotation[]; notes: Notes; selected: boolean; focus: boolean; lost: boolean; onJump: (a: Annotation) => void;
+function Card({ a, replies, notes, onDelete, selected, focus, lost, onJump }: {
+  onDelete: (id: string, what: string) => void; a: Annotation; replies: Annotation[]; notes: Notes; selected: boolean; focus: boolean; lost: boolean; onJump: (a: Annotation) => void;
 }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -40,12 +42,12 @@ function Card({ a, replies, notes, selected, focus, lost, onJump }: {
       {lost && <small className="muted" style={{ display: "block" }}>Couldn't find this passage in the text any more. Your note is kept.</small>}
       {a.bodyMd && <p>{a.bodyMd}</p>}
       {replies.map((r) => (
-        <p key={r.id} className="reply">{r.bodyMd} <button type="button" className="link" aria-label="Delete comment" onClick={() => void notes.remove(r.id)}>×</button></p>
+        <p key={r.id} className="reply">{r.bodyMd} <button type="button" className="link" aria-label="Delete comment" onClick={() => onDelete(r.id, "Comment")}>×</button></p>
       ))}
       <div className="row" style={{ gap: 6 }}>
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} aria-label="Add a comment" placeholder="Add a comment…"
-          onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} />
-        <button type="button" className="link" onClick={() => void notes.remove(a.id)}>Delete</button>
+          onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} enterKeyHint="send" />
+        <button type="button" className="link" onClick={() => onDelete(a.id, "Note")}>Delete</button>
       </div>
     </div>
   );
@@ -57,37 +59,44 @@ export function NotesPanel({ notes, title, pageNow, selectedId, focusId, onJump,
   const [q, setQ] = useState("");
   const [color, setColor] = useState<AnnotationColor | "">("");
   const [draft, setDraft] = useState("");
+  const [adding, setAdding] = useState(false);
   const [onPage, setOnPage] = useState(true);
   const [copied, setCopied] = useState(false);
 
+  const hidden = useHidden();
+  const items = useMemo(() => notes.items.filter((a) => !hidden.has(a.id) && !(a.parentId && hidden.has(a.parentId))), [notes.items, hidden]);
+  const onDelete = (id: string, what: string): void => undoable(id, `${what} deleted`, () => notes.remove(id));
+
   const replies = useMemo(() => {
     const m = new Map<string, Annotation[]>();
-    notes.items.filter((a) => a.parentId).forEach((a) => m.set(a.parentId!, [...(m.get(a.parentId!) ?? []), a]));
+    items.filter((a) => a.parentId).forEach((a) => m.set(a.parentId!, [...(m.get(a.parentId!) ?? []), a]));
     return m;
-  }, [notes.items]);
+  }, [items]);
 
   const roots = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return sortNotes(notes.items.filter((a) => !a.parentId)).filter((a) => {
+    return sortNotes(items.filter((a) => !a.parentId)).filter((a) => {
       if (color && a.color !== color) return false;
       if (!needle) return true;
       const hay = [a.anchor?.quote ?? "", a.bodyMd, ...(replies.get(a.id) ?? []).map((r) => r.bodyMd)].join(" ").toLowerCase();
       return hay.includes(needle);
     });
-  }, [notes.items, q, color, replies]);
+  }, [items, q, color, replies]);
 
-  const total = notes.items.filter((a) => !a.parentId).length;
+  const total = items.filter((a) => !a.parentId).length;
 
   const addNote = async (): Promise<void> => {
     const body = draft.trim();
-    if (!body) return;
+    if (!body || adding) return;
+    setAdding(true);
     const anchor = onPage && pageNow != null ? ({ type: "pdf" as const, page: pageNow, quote: "", prefix: "", suffix: "", rects: [] }) : undefined;
     if (await notes.add({ kind: "note", bodyMd: body, anchor })) setDraft("");
+    setAdding(false);
   };
 
   const copy = async (): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(notesToMarkdown(title, notes.items));
+      await navigator.clipboard.writeText(notesToMarkdown(title, items));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch { /* clipboard blocked: nothing to do */ }
@@ -116,7 +125,7 @@ export function NotesPanel({ notes, title, pageNow, selectedId, focusId, onJump,
       ) : roots.length === 0 ? (
         <p className="muted"><small>No notes match.</small></p>
       ) : (
-        roots.map((a) => <Card key={a.id} a={a} replies={replies.get(a.id) ?? []} notes={notes} selected={selectedId === a.id} focus={focusId === a.id} lost={unanchored?.has(a.id) ?? false} onJump={onJump} />)
+        roots.map((a) => <Card key={a.id} a={a} replies={replies.get(a.id) ?? []} notes={notes} onDelete={onDelete} selected={selectedId === a.id} focus={focusId === a.id} lost={unanchored?.has(a.id) ?? false} onJump={onJump} />)
       )}
       <div className="newnote">
         <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a note…" aria-label="New note" />
@@ -126,7 +135,7 @@ export function NotesPanel({ notes, title, pageNow, selectedId, focusId, onJump,
               <input type="checkbox" checked={onPage} onChange={(e) => setOnPage(e.target.checked)} style={{ width: "auto" }} /> On page {pageNow}
             </label>
           ) : <span />}
-          <button type="button" disabled={!draft.trim()} onClick={() => void addNote()}>Add note</button>
+          <button type="button" disabled={!draft.trim() || adding} onClick={() => void addNote()}>Add note</button>
         </div>
       </div>
     </aside>

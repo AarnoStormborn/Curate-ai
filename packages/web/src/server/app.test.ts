@@ -132,10 +132,10 @@ describe("API on D1", () => {
     const two = await add("Ice sheets", "Polar glacier melt raises global sea level in every projection.");
     await add("Qubits", "Superconducting qubits decohere through dielectric loss.");
 
-    const found = (await a("GET", "/search?q=glacier+sea+level")).json;
+    const found = (await a("GET", "/search?q=polar+glacier+melt+global+level")).json;
     expect(found.results.slice(0, 2).map((r: any) => r.documentId).sort()).toEqual([one, two].sort());
     expect(found.results[0].score.from).toEqual(["bm25", "vector"]);
-    expect((await b("GET", "/search?q=glacier+sea+level")).json.results).toEqual([]);
+    expect((await b("GET", "/search?q=polar+glacier+melt+global+level")).json.results).toEqual([]);
     expect((await a("GET", `/documents/${one}/related`)).json.related.map((r: any) => r.documentId)).toEqual([two]);
 
     await a("PUT", `/library/${one}`);

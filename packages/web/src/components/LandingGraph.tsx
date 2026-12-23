@@ -29,13 +29,13 @@ export function viewAt(steps: number): View {
 
 /** Landing animation: papers appear, link up and get read, on a loop. Starts only when visible; static when motion is reduced. */
 export function LandingGraph() {
-  const [step, setStep] = useState(0);
+  // Finished drawing until it starts to replay, so the box is never empty.
+  const [step, setStep] = useState(SCRIPT.length);
   const [playing, setPlaying] = useState(false);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) setStep(SCRIPT.length);
-    else setPlaying(true);
+    if (!reduced) setPlaying(true);
   }, []);
   const wait = useRef(0);
   const box = useRef<SVGSVGElement>(null);
@@ -51,7 +51,7 @@ export function LandingGraph() {
     if (!playing || !visible) return;
     const id = setInterval(() => {
       setStep((s) => {
-        if (s >= SCRIPT.length) { if (++wait.current < PAUSE_TICKS) return s; wait.current = 0; return 0; }
+        if (s >= SCRIPT.length) { if (++wait.current < PAUSE_TICKS) return s; wait.current = 0; return 1; }
         return s + 1;
       });
     }, TICK_MS);

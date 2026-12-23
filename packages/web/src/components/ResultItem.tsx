@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SearchResult } from "@curate-ai/shared";
+import { Link } from "../lib/router.js";
 import { ApiError, saveToLibrary } from "../api.js";
 import { becauseText } from "../lib/useOptional.js";
 
@@ -29,7 +30,7 @@ export function ResultItem({ result }: { result: SearchResult }) {
   return (
     <article className="item">
       <h3>
-        {result.url ? <a href={result.url} target="_blank" rel="noreferrer">{result.title}</a> : result.title}
+        <Link to={`/read/${result.documentId}`}>{result.title}</Link>
       </h3>
       <small>{[result.source, date].filter(Boolean).join(" · ")}</small>
       {result.snippet && <p>{result.snippet}</p>}
@@ -44,6 +45,7 @@ export function ResultItem({ result }: { result: SearchResult }) {
         )}
         {result.tags.slice(0, 4).map((t) => <span key={t} className="tag">{t}</span>)}
         <span className="spacer" />
+        {result.url && <a className="linkbtn" href={result.url} target="_blank" rel="noreferrer">Source ↗</a>}
         {save === "error" && <small role="alert">{note}</small>}
         {save === "saved" ? (
           <small>Saved</small>
