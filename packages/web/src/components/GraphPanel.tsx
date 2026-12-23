@@ -10,12 +10,19 @@ export function GraphPanel({ selected, nodes, shownEdges, allEdges, near, onPick
   const [other, setOther] = useState("");
   const [msg, setMsg] = useState("");
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  if (!selected) return <aside aria-live="polite"><p className="muted">Nothing to show. Turn a status back on.</p></aside>;
+  const next = readNext(nodes, allEdges);
+  const readNextLine = next && (
+    <p className="muted">Read next: <button type="button" className="link" onClick={() => onPick(next.node.id)}>{next.node.label}</button> (tied to {next.ties} you have read)</p>
+  );
+  if (!selected) return (
+    <aside aria-live="polite">
+      <p className="muted">{nodes.length ? "Pick a paper to see its connections." : "Nothing to show. Turn a status back on."}</p>
+      {readNextLine}
+    </aside>
+  );
 
   const types = (id: string): string =>
     shownEdges.filter((e) => (e.source === selected.id && e.target === id) || (e.target === selected.id && e.source === id)).map((e) => EDGE_LABEL[e.type].toLowerCase()).join(", ");
-  const next = readNext(nodes, allEdges);
-
   return (
     <aside aria-live="polite">
       <h3>{selected.label}</h3>
@@ -42,9 +49,7 @@ export function GraphPanel({ selected, nodes, shownEdges, allEdges, near, onPick
       </div>
       <small role="status" style={{ display: "block" }}>{msg}</small>
       {path.length > 0 && <p className="muted">{path.map((id) => byId.get(id)?.label ?? id).join(" → ")}</p>}
-      {next && (
-        <p className="muted">Read next: <button type="button" className="link" onClick={() => onPick(next.node.id)}>{next.node.label}</button> (tied to {next.ties} you have read)</p>
-      )}
+      {readNextLine}
     </aside>
   );
 }

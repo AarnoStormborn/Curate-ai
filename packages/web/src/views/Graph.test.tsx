@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { at } from "../test-router.js";
 import { Graph } from "./Graph.js";
+import { clearCache } from "../lib/useAsync.js";
 
 const node = (id: string, label: string, status: string, year: number) => ({ id, type: "document", label, status, year, highlights: 1, tags: [] });
 const DATA = {
@@ -21,6 +22,7 @@ function mock(graph: unknown = DATA, status = 200, linkStatus = 200): void {
   }));
 }
 const open = () => render(at("/graph", <Graph />, "/graph"));
+const pick = (name: string) => fireEvent.click(within(document.querySelector<SVGElement>("#graph")! as unknown as HTMLElement).getByRole("button", { name }));
 const circles = () => document.querySelectorAll("#graph g[role=button]").length;
 
 beforeEach(() => mock());
@@ -31,6 +33,8 @@ describe("Graph", () => {
     open();
     expect(await screen.findByText(/4 papers, 2 connections/)).toBeTruthy(); // tag edges are off by default
     expect(circles()).toBe(4);
+    expect(screen.getByText(/pick a paper/i)).toBeTruthy(); // nothing is faded until you choose
+    pick("Alpha");
     expect(screen.getByRole("heading", { name: "Alpha" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe("/read/a");
   });
@@ -57,6 +61,7 @@ describe("Graph", () => {
   it("says when there is no path", async () => {
     open();
     await screen.findByText(/4 papers/);
+    pick("Alpha");
     fireEvent.change(screen.getByLabelText("Another paper"), { target: { value: "z" } });
     fireEvent.click(screen.getByRole("button", { name: "Show path" }));
     expect(await screen.findByText(/no path with these filters/i)).toBeTruthy();
@@ -65,6 +70,7 @@ describe("Graph", () => {
   it("links two papers through the API and shows the new connection", async () => {
     open();
     await screen.findByText(/4 papers, 2 connections/);
+    pick("Alpha");
     fireEvent.change(screen.getByLabelText("Another paper"), { target: { value: "z" } });
     fireEvent.click(screen.getByRole("button", { name: "Link them" }));
     expect(await screen.findByText(/3 connections/)).toBeTruthy();
@@ -79,6 +85,7 @@ describe("Graph", () => {
   it("switches layouts", async () => {
     open();
     await screen.findByText(/4 papers/);
+    pick("Alpha");
     fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
     expect(screen.getByText("2017")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Focus" }));
@@ -90,6 +97,7 @@ describe("Graph", () => {
     open();
     expect(await screen.findByText(/graph grows as you save/i)).toBeTruthy();
     cleanup();
+    clearCache();
     mock({ error: "x" }, 500);
     open();
     expect(await screen.findByRole("alert")).toBeTruthy();

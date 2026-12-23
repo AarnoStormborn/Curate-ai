@@ -24,7 +24,7 @@ export function GraphCanvas({ nodes, edges, pos, selected, path, lit, ticks, rin
         {ticks?.map((t) => <text key={t.label} x={t.x} y={H - 12} className="axis">{t.label}</text>)}
         {edges.filter((e) => pos[e.source] && pos[e.target]).map((e) => {
           const a = pos[e.source]!, b = pos[e.target]!;
-          const state = path.length ? (onPath(path, e.source, e.target) ? "path" : "far") : selected && (e.source === selected || e.target === selected) ? "near" : "far";
+          const state = path.length ? (onPath(path, e.source, e.target) ? "path" : "far") : selected && (e.source === selected || e.target === selected) ? "near" : selected ? "far" : "";
           return <line key={`${e.source}-${e.target}-${e.type}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className={`${e.type} ${state}`} />;
         })}
         {nodes.filter((n) => pos[n.id]).map((n) => {
@@ -35,6 +35,7 @@ export function GraphCanvas({ nodes, edges, pos, selected, path, lit, ticks, rin
               style={{ transform: `translate(${p[0]}px, ${p[1]}px)` }}
               onClick={() => onPick(n.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(n.id); } }}>
+              <circle className="hit" r={44} />
               <circle r={9 + Math.min(n.highlights, 6)} />
               <text y={26 + Math.min(n.highlights, 6)}>{n.short ?? (n.label.length > 14 ? n.label.slice(0, 13) + "…" : n.label)}</text>
             </g>

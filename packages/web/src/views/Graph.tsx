@@ -15,7 +15,7 @@ function Body({ data }: { data: GraphResponse }) {
   const [find, setFind] = useState("");
   const [status, setStatus] = useState<Set<ReadingStatus>>(new Set(["finished", "reading", "unread"]));
   const [types, setTypes] = useState<Set<GraphEdgeType>>(new Set(["cites", "similar", "link"]));
-  const [sel, setSel] = useState<string | null>(nodes[0]?.id ?? null);
+  const [sel, setSel] = useState<string | null>(null);
   const [path, setPath] = useState<string[]>([]);
 
   const allEdges = useMemo(() => [...data.edges, ...extra], [data, extra]);
@@ -25,12 +25,13 @@ function Body({ data }: { data: GraphResponse }) {
   const shown = useMemo(() => nodes.filter((n) => status.has(n.status ?? "unread")), [nodes, status]);
   const shownIds = useMemo(() => new Set(shown.map((n) => n.id)), [shown]);
   const edges = useMemo(() => allEdges.filter((e) => types.has(e.type) && shownIds.has(e.source) && shownIds.has(e.target)), [allEdges, types, shownIds]);
-  const selId = sel && shownIds.has(sel) ? sel : (shown[0]?.id ?? null);
+  const selId = sel && shownIds.has(sel) ? sel : null;
   const near = useMemo(() => (selId ? neighbours(selId, edges) : []), [selId, edges]);
 
   const { pos, ticks, rings } = useMemo(() => {
     if (layout === "time") return { ...timelineLayout(shown), rings: undefined };
-    if (layout === "focus" && selId) return { ...focusLayout(selId, edges), ticks: undefined };
+    const centre = selId ?? shown[0]?.id;
+    if (layout === "focus" && centre) return { ...focusLayout(centre, edges), ticks: undefined };
     return { pos: mapPos, ticks: undefined, rings: undefined };
   }, [layout, shown, selId, edges, mapPos]);
 
@@ -38,7 +39,7 @@ function Body({ data }: { data: GraphResponse }) {
   const lit = useMemo(() => {
     if (q) return new Set(shown.filter((n) => [n.label, n.short ?? "", ...n.tags].join(" ").toLowerCase().includes(q)).map((n) => n.id));
     if (path.length) return new Set(path);
-    return new Set(selId ? [selId, ...near] : []);
+    return new Set(selId ? [selId, ...near] : shown.map((n) => n.id));
   }, [q, shown, path, selId, near]);
 
   const pick = (id: string): void => { setSel(id); setPath([]); };
@@ -65,7 +66,7 @@ function Body({ data }: { data: GraphResponse }) {
 }
 
 export function Graph() {
-  const [state, reload] = useAsync(fetchGraph);
+  const [state, reload] = useAsync(fetchGraph, "graph");
   return (
     <>
       <h2>Your reading graph</h2>

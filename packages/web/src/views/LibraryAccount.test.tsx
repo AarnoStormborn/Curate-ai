@@ -6,6 +6,7 @@ import { at as route } from "../test-router.js";
 import { Library } from "./Library.js";
 import { Account } from "./Account.js";
 import { AuthProvider } from "../auth.js";
+import { flushToasts } from "../lib/toast.js";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -43,7 +44,7 @@ describe("Library", () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes("status=reading"))).toBe(true));
   });
 
-  it("changes status and removes after confirming", async () => {
+  it("changes status, and removes with a chance to undo", async () => {
     mock(lib);
     at("/library", Library);
     await screen.findByRole("list");
@@ -51,9 +52,10 @@ describe("Library", () => {
     await waitFor(() => expect(calls.find((c) => c.m === "PATCH")?.body).toEqual({ status: "finished" }));
     const row = within(screen.getByRole("list")).getByText("Alpha").closest("li")!;
     fireEvent.click(within(row).getByRole("button", { name: "Remove" }));
-    expect(calls.some((c) => c.m === "DELETE")).toBe(false);
-    fireEvent.click(within(row).getByRole("button", { name: "Yes, remove" }));
-    await waitFor(() => expect(screen.queryByText("Alpha")).toBeNull());
+    expect(screen.queryByText("Alpha")).toBeNull();
+    expect(calls.some((c) => c.m === "DELETE")).toBe(false); // still undoable
+    flushToasts();
+    await waitFor(() => expect(calls.some((c) => c.m === "DELETE")).toBe(true));
   });
 
   it("shows empty and error states", async () => {

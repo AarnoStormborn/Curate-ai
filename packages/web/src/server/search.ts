@@ -7,6 +7,11 @@ import { embed, vectorSearch, type VectorHit } from "./vectors.js";
 
 const SNIPPET_CHARS = 280;
 const POOL = 50;
+/**
+ * Below this a "closest" passage is just the least unrelated one. Measured on the seed corpus with bge-small:
+ * nonsense and off-topic queries top out near 0.55, on-topic ones start around 0.63.
+ */
+export const VECTOR_MIN = 0.56;
 const clip = (t: string): string => (t.length <= SNIPPET_CHARS ? t : `${t.slice(0, SNIPPET_CHARS - 1).trimEnd()}…`);
 
 const keywordSearch = async (db: DB, q: string, viewer: string | null): Promise<Array<{ documentId: string; score: number }>> => {
@@ -43,7 +48,7 @@ export async function search(env: Env, req: SearchRequest, viewer: string | null
           }),
   ]);
   const best = new Map<string, VectorHit>();
-  for (const h of vector) if (!best.has(h.documentId)) best.set(h.documentId, h);
+  for (const h of vector) if (h.score >= VECTOR_MIN && !best.has(h.documentId)) best.set(h.documentId, h);
   const bm25 = new Map(keyword.map((h) => [h.documentId, h.score]));
   const ranked = [...rrfFuse([keyword.map((h) => ({ id: h.documentId })), [...best.keys()].map((id) => ({ id }))])].sort((a, b) => b[1] - a[1]);
 

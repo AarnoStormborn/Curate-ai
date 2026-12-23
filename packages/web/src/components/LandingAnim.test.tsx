@@ -30,7 +30,7 @@ describe("LandingGraph", () => {
   it("plays on a timer and can be paused", () => {
     const { container } = render(<LandingGraph />);
     const on = () => container.querySelectorAll(".node.on").length;
-    expect(on()).toBe(0);
+    expect(on()).toBe(7); // drawn in full until the replay starts, so the box is never empty
     act(() => { void 0; });
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();

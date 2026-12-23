@@ -15,7 +15,7 @@ export function ResumeCard({ resume }: { resume: NonNullable<Workbench["resume"]
         )}
       </div>
       <Link className="btn primary" to={`/read/${resume.documentId}`}>Resume</Link>
-      {resume.pageCount ? (
+      {resume.pageCount && resume.pageCount > 1 ? (
         <div className="pagesrow"><PageStrip pageCount={resume.pageCount} pagesRead={resume.pagesRead} current={resume.lastPage} /></div>
       ) : null}
     </section>

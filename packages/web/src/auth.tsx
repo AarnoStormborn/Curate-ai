@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from "./lib/router.js";
 import type { AuthMe } from "@curate-ai/shared";
 import { fetchMe, logout as apiLogout, setUnauthorizedHandler } from "./api.js";
+import { clearCache } from "./lib/useAsync.js";
 import { Loading } from "./components/States.js";
 
 interface AuthState {
@@ -33,6 +34,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => setMe((m) => (m ? { ...m, user: null } : m)));
     return () => setUnauthorizedHandler(null);
   }, [refresh]);
+
+  // Cached pages belong to one person.
+  const userKey = me?.user?.id;
+  useEffect(() => () => clearCache(), [userKey]);
 
   const logout = useCallback(async () => {
     await apiLogout().catch(() => undefined);
