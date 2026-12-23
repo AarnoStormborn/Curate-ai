@@ -1,0 +1,42 @@
+{
+  "name": "@curate-ai/web",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "db:local": "wrangler d1 migrations apply curate-ai --local",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed:local": "mkdir -p .wrangler && tsx scripts/seed.mts && wrangler d1 execute curate-ai --local --file .wrangler/seed.sql"
+  },
+  "dependencies": {
+    "@curate-ai/shared": "workspace:*",
+    "@mozilla/readability": "^0.6.0",
+    "fast-xml-parser": "^5.10.1",
+    "hono": "^5.0.4",
+    "linkedom": "^0.18.15",
+    "next": "^16.5.3",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "unpdf": "^3.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "jsdom": "^26.1.0",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7",
+    "wrangler": "^4.176.2"
+  }
+}

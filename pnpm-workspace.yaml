@@ -3,19 +3,11 @@ packages:
 
 # pnpm 11: build scripts are blocked by default; allow the native modules we need.
 allowBuilds:
-  '@google/genai': true
-  better-sqlite3: true
+  '@google/genai': set this to true or false
+  better-sqlite3: set this to true or false
   esbuild: true
-  onnxruntime-node: true
-  protobufjs: true
+  onnxruntime-node: set this to true or false
+  protobufjs: set this to true or false
   sharp: true
-  sqlite-vec: true
-
-minimumReleaseAgeExclude:
-  - '@earendil-works/pi-agent-core@0.84.3'
-  - '@earendil-works/pi-ai@0.84.3'
-  - '@earendil-works/pi-client@0.84.3'
-  - '@earendil-works/pi-coding-agent@0.84.3'
-  - '@earendil-works/pi-protocol@0.84.3'
-  - '@earendil-works/pi-telemetry@0.84.3'
-  - '@earendil-works/pi-tui@0.84.3'
+  sqlite-vec: set this to true or false
+  workerd: true
