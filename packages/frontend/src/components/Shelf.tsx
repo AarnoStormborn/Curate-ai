@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { LibraryItem } from "@curate-ai/shared";
 
-export function Shelf({ items }: { items: LibraryItem[] }) {
+export function Shelf({ items }: { items: (Pick<LibraryItem, "documentId" | "title" | "status"> & { access?: LibraryItem["access"] })[] }) {
   return (
     <section aria-label="Your shelf">
       <h3>Your shelf</h3>

@@ -7,11 +7,12 @@ import { useReadingProgress } from "../lib/progress.js";
 import { PdfViewer } from "../components/PdfViewer.js";
 import { TextView } from "../components/TextView.js";
 import { ErrorState, Loading } from "../components/States.js";
+import { DocTags } from "../components/DocTags.js";
 import { RelatedPapers } from "../components/RelatedPapers.js";
 import { NotesPanel } from "../components/NotesPanel.js";
 import { SelectionToolbar } from "../components/SelectionToolbar.js";
 import { useAnnotations } from "../lib/useAnnotations.js";
-import type { Pending } from "../lib/anchors.js";
+import { locateText, type Pending } from "../lib/anchors.js";
 
 function Body({ info }: { info: ReaderInfo }) {
   const [pageCount, setPageCount] = useState<number>();
@@ -24,7 +25,12 @@ function Body({ info }: { info: ReaderInfo }) {
   const [showNotes, setShowNotes] = useState(true);
   const [focus, setFocus] = useState<{ id: string; tick: number } | null>(null);
   const [commentOn, setCommentOn] = useState<string | null>(null);
-  const jump = (a: Annotation): void => setFocus({ id: a.id, tick: Date.now() });
+  const text = info.text ?? "";
+  const unanchored = new Set(
+    info.mode === "text" ? notes.items.filter((a) => !a.parentId && a.anchor?.type === "text" && !locateText(text, a.anchor)).map((a) => a.id) : [],
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const jump = (a: Annotation): void => { setPicked(a.id); setFocus({ id: a.id, tick: Date.now() }); };
 
   const pick = async (color: AnnotationColor, comment: boolean): Promise<void> => {
     if (!pending) return;
@@ -62,7 +68,7 @@ function Body({ info }: { info: ReaderInfo }) {
           onPageVisible={prog.pageVisible} onPosition={prog.setPosition} onPageCount={setPageCount}
           onPage={setPageNow} annotations={notes.items} onSelect={setPending} focus={focus} />
       )}
-      {info.mode === "text" && <TextView text={info.text ?? ""} initial={info.lastPosition} onScroll={prog.setScroll} annotations={notes.items} onSelect={setPending} focus={focus} />}
+      {info.mode === "text" && <TextView text={info.text ?? ""} initial={info.lastPosition} onScroll={prog.setScroll} annotations={notes.items} onSelect={setPending} focus={focus} onPickNote={setPicked} />}
       {info.mode === "external" && (
         <div className="state">
           <p>This one can't be shown here.</p>
@@ -70,7 +76,7 @@ function Body({ info }: { info: ReaderInfo }) {
         </div>
       )}
       </div>
-      {showNotes && <div className="side"><NotesPanel notes={notes} title={d.title} pageNow={info.mode === "pdf" ? pageNow : null} selectedId={focus?.id ?? null} focusId={commentOn} onJump={jump} /><RelatedPapers docId={d.id} /></div>}
+      {showNotes && <div className="side"><NotesPanel notes={notes} title={d.title} pageNow={info.mode === "pdf" ? pageNow : null} selectedId={picked} focusId={commentOn} onJump={jump} unanchored={unanchored} /><DocTags docId={d.id} /><RelatedPapers docId={d.id} /></div>}
       </div>
       {pending && <SelectionToolbar pending={pending} onPick={(c, k) => void pick(c, k)} />}
       <div className="row" style={{ marginTop: 16, justifyContent: "space-between" }}>

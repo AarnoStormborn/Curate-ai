@@ -19,7 +19,7 @@ const cls = (s?: string): string => (s === "finished" ? "read" : s === "reading"
 export function GraphCanvas({ nodes, edges, pos, selected, path, lit, ticks, rings, onPick }: Props) {
   return (
     <div className="canvas">
-      <svg id="graph" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Graph of papers">
+      <svg id="graph" viewBox={`-36 0 ${W + 72} ${H}`} role="group" aria-label="Graph of papers">
         {rings?.map((r) => <circle key={r} cx={W / 2} cy={H / 2} r={r} className="ring" />)}
         {ticks?.map((t) => <text key={t.label} x={t.x} y={H - 12} className="axis">{t.label}</text>)}
         {edges.filter((e) => pos[e.source] && pos[e.target]).map((e) => {

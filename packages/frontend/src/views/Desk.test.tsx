@@ -12,7 +12,8 @@ const WB = {
   streakDays: 4,
   olderNote: null,
 };
-const LIB = { items: [{ documentId: "d1", title: "Attention Is All You Need", status: "reading", percent: 40, access: "open" }] };
+const entry = (documentId: string, title: string) => ({ documentId, title, source: "arXiv", url: null, kind: null, hasFile: false, savedAt: "2026-01-01T00:00:00Z", status: "unread", statusManual: false, percent: 0, lastPosition: null, pagesRead: 0, pageCount: null, secondsRead: 0, startedAt: null, finishedAt: null, lastReadAt: null });
+const LIB = { items: ["Attention Is All You Need", "Two", "Three", "Four", "Five", "Six"].map((t, i) => entry(`d${i + 1}`, t)) };
 
 let calls: string[];
 function mock(over: { wb?: unknown; wbStatus?: number; job?: unknown; addStatus?: number } = {}): void {
@@ -23,6 +24,7 @@ function mock(over: { wb?: unknown; wbStatus?: number; job?: unknown; addStatus?
     const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
     if (url.endsWith("/workbench")) return json(over.wbStatus ? { error: "x" } : (over.wb ?? WB), over.wbStatus ?? 200);
     if (url.includes("/library")) return json(LIB);
+    if (url.includes("scope=notes")) return json({ results: [{ annotationId: "a1", documentId: "d2", title: "Two", page: 1, quote: "q", text: "my margin thought" }] });
     if (url.endsWith("/documents/url")) return over.addStatus ? json({ error: "bad_url" }, over.addStatus) : json({ jobId: "j1" }, 202);
     if (url.includes("/jobs/")) return json(over.job ?? { id: "j1", status: "done", documentId: "d9" });
     return json({}, 404);
@@ -34,7 +36,7 @@ beforeEach(() => { vi.useRealTimers(); mock(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Desk", () => {
-  it("shows resume card, counts, also-open and shelf", async () => {
+  it("shows resume card, counts, also-open and the top of the library", async () => {
     open();
     expect(await screen.findByRole("heading", { name: "Attention Is All You Need", level: 2 })).toBeTruthy();
     expect(screen.getByText(/2 reading · 5 to read · 4 read/)).toBeTruthy();
@@ -43,7 +45,19 @@ describe("Desk", () => {
     expect(screen.getByRole("img", { name: "6 of 15 pages read" })).toBeTruthy();
     expect(screen.getByText(/BERT/)).toBeTruthy();
     expect(screen.getByText(/4 days running/)).toBeTruthy();
-    expect(await screen.findByLabelText("Your shelf")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Five" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Six" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Full library" }).getAttribute("href")).toBe("/library");
+  });
+
+  it("searches saved titles and notes, and links wider", async () => {
+    open();
+    fireEvent.change(await screen.findByLabelText("Search your saved items"), { target: { value: "six" } });
+    expect(await screen.findByRole("link", { name: "Six" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Five" })).toBeNull();
+    expect(await screen.findByRole("link", { name: "my margin thought" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Search all papers" }).getAttribute("href")).toBe("/search?q=six");
+    expect(screen.getByRole("link", { name: "Find new papers" }).getAttribute("href")).toBe("/discover?q=six");
   });
 
   it("shows an empty state when nothing is open", async () => {

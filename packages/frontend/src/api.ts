@@ -4,8 +4,15 @@ import {
   SearchResponse as SearchResponseSchema,
   Stats as StatsSchema,
 } from "@curate-ai/shared";
-import type { Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
+import type { TagItem, PrivacyNotice, CollectionSummary, CollectionDetail, DiscoverResponse, LibraryEntries, Usage, Source, SourceInput, NextRecommendation, NoteSearchResponse, RelatedList, TagSuggestions, GraphEdge, GraphResponse, Annotation, AnnotationInput, AuthMe, JobStatus, LibraryList, ProgressBeat, ProgressResult, ReaderInfo, ReadingStatus, Workbench } from "@curate-ai/shared";
 import {
+  TagList as TagListSchema,
+  PrivacyNotice as PrivacyNoticeSchema,
+  CollectionList as CollectionListSchema,
+  CollectionDetail as CollectionDetailSchema,
+  CollectionItems as CollectionItemsSchema,
+  DocCollections as DocCollectionsSchema,
+  DiscoverResponse as DiscoverResponseSchema,
   AddUrlResponse as AddUrlResponseSchema,
   JobStatus as JobStatusSchema,
   Annotation as AnnotationSchema,
@@ -15,6 +22,8 @@ import {
   NextRecommendation as NextRecommendationSchema,
   NoteSearchResponse as NoteSearchResponseSchema,
   RelatedList as RelatedListSchema,
+  LibraryEntries as LibraryEntriesSchema,
+  Usage as UsageSchema,
   Source as SourceSchema,
   SourceList as SourceListSchema,
   TagSuggestions as TagSuggestionsSchema,
@@ -23,12 +32,16 @@ import {
   Workbench as WorkbenchSchema,
 } from "@curate-ai/shared";
 
+import { workbenchFromLibrary } from "./lib/workbench.js";
+
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The server's JSON error body, for codes that carry more (duplicate_file has the document id). */
+    readonly body: Record<string, unknown> | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -46,14 +59,14 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
     credentials: "same-origin",
     ...init,
     headers: {
-      ...(init.body ? { "content-type": "application/json" } : {}),
+      ...(init.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}),
       ...init.headers,
     },
   });
   if (!res.ok) {
     if (res.status === 401 && path !== "/auth/me") onUnauthorized?.();
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new ApiError(res.status, body?.error ?? `request failed (${res.status})`);
+    const body = (await res.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
+    throw new ApiError(res.status, body?.error ?? `request failed (${res.status})`, body);
   }
   return res.status === 204 ? null : res.json().catch(() => null);
 }
@@ -106,7 +119,13 @@ export async function saveToLibrary(documentId: string): Promise<void> {
 }
 
 export async function fetchWorkbench(signal?: AbortSignal): Promise<Workbench> {
-  return WorkbenchSchema.parse(await request("/workbench", { signal }));
+  try {
+    return WorkbenchSchema.parse(await request("/workbench", { signal }));
+  } catch (e) {
+    // The server has no /workbench yet: build the desk from the library instead.
+    if (e instanceof ApiError && e.status === 404) return workbenchFromLibrary(await fetchLibraryEntries({ sort: "recent" }, signal));
+    throw e;
+  }
 }
 
 export async function fetchLibrary(signal?: AbortSignal): Promise<LibraryList> {
@@ -179,6 +198,44 @@ export async function deleteSource(id: string): Promise<void> {
   await request(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+export type LibrarySort = "recent" | "saved" | "title";
+export async function fetchLibraryEntries(opts: { status?: string; sort?: LibrarySort; tag?: string; collection?: string }, signal?: AbortSignal): Promise<LibraryEntries["items"]> {
+  const p = new URLSearchParams({ limit: "200", sort: opts.sort ?? "recent" });
+  if (opts.status) p.set("status", opts.status);
+  if (opts.tag) p.set("tag", opts.tag);
+  if (opts.collection) p.set("collection", opts.collection);
+  return LibraryEntriesSchema.parse(await request(`/library?${p}`, { signal })).items;
+}
+
+export async function removeFromLibrary(docId: string): Promise<void> {
+  await request(`/library/${encodeURIComponent(docId)}`, { method: "DELETE" });
+}
+
+export async function fetchUsage(signal?: AbortSignal): Promise<Usage> {
+  return UsageSchema.parse(await request("/me/usage", { signal }));
+}
+
+/** The user's own data as JSON, for saving to disk. */
+export async function exportMyData(): Promise<Blob> {
+  const res = await fetch(`${BASE}/me/export`, { credentials: "same-origin" });
+  if (!res.ok) throw new ApiError(res.status, `export failed (${res.status})`);
+  return res.blob();
+}
+
+export async function deleteAccount(): Promise<void> {
+  await request("/me", { method: "DELETE" });
+}
+
+/** Upload a PDF as a new private document. `title` must be sent before the file. */
+export async function uploadPdf(file: File, title?: string): Promise<{ documentId: string }> {
+  const form = new FormData();
+  if (title) form.append("title", title);
+  form.append("file", file);
+  const r = (await request("/documents/upload", { method: "POST", body: form })) as { documentId?: string } | null;
+  if (!r?.documentId) throw new ApiError(500, "upload failed");
+  return { documentId: r.documentId };
+}
+
 export async function fetchMe(): Promise<AuthMe> {
   return AuthMeSchema.parse(await request("/auth/me"));
 }
@@ -193,3 +250,60 @@ export async function logout(): Promise<void> {
 
 /** Google sign-in is a full-page redirect handled by the backend. */
 export const GOOGLE_SIGN_IN_URL = `${BASE}/auth/google`;
+
+const enc = encodeURIComponent;
+
+export async function fetchTags(signal?: AbortSignal): Promise<TagItem[]> {
+  return TagListSchema.parse(await request("/tags", { signal })).tags;
+}
+export async function fetchDocTags(docId: string, signal?: AbortSignal): Promise<TagItem[]> {
+  return TagListSchema.parse(await request(`/documents/${enc(docId)}/tags`, { signal })).tags;
+}
+export async function removeDocTag(docId: string, tagId: string): Promise<void> {
+  await request(`/documents/${enc(docId)}/tags/${enc(tagId)}`, { method: "DELETE" });
+}
+
+export async function fetchCollections(signal?: AbortSignal): Promise<CollectionSummary[]> {
+  return CollectionListSchema.parse(await request("/collections", { signal })).collections;
+}
+export async function createCollection(name: string, description = ""): Promise<void> {
+  await request("/collections", { method: "POST", body: JSON.stringify({ name, ...(description ? { description } : {}) }) });
+}
+export async function fetchCollection(id: string, signal?: AbortSignal): Promise<CollectionDetail> {
+  return CollectionDetailSchema.parse(await request(`/collections/${enc(id)}`, { signal }));
+}
+export async function deleteCollection(id: string): Promise<void> {
+  await request(`/collections/${enc(id)}`, { method: "DELETE" });
+}
+export async function addToCollection(id: string, documentId: string): Promise<void> {
+  await request(`/collections/${enc(id)}/items`, { method: "POST", body: JSON.stringify({ documentId }) });
+}
+export async function removeFromCollection(id: string, documentId: string): Promise<void> {
+  await request(`/collections/${enc(id)}/items/${enc(documentId)}`, { method: "DELETE" });
+}
+export async function reorderCollection(id: string, documentIds: string[]): Promise<CollectionDetail["items"]> {
+  return CollectionItemsSchema.parse(await request(`/collections/${enc(id)}/order`, { method: "PUT", body: JSON.stringify({ documentIds }) })).items;
+}
+export async function fetchDocCollections(docId: string, signal?: AbortSignal): Promise<{ id: string; name: string }[]> {
+  return DocCollectionsSchema.parse(await request(`/documents/${enc(docId)}/collections`, { signal })).collections;
+}
+
+export type DiscoverProvider = "openalex" | "arxiv";
+export async function discover(q: string, provider: DiscoverProvider | "", signal?: AbortSignal): Promise<DiscoverResponse> {
+  const p = new URLSearchParams({ q, limit: "10" });
+  if (provider) p.set("provider", provider);
+  return DiscoverResponseSchema.parse(await request(`/discover?${p}`, { signal }));
+}
+/** Starts an import; returns the job to poll with fetchJob. */
+export async function importDiscovered(provider: DiscoverProvider, externalId: string): Promise<string> {
+  const r = (await request("/discover/import", { method: "POST", body: JSON.stringify({ provider, externalId }) })) as { jobId?: string } | null;
+  if (!r?.jobId) throw new ApiError(500, "import failed");
+  return r.jobId;
+}
+
+export async function fetchPrivacy(signal?: AbortSignal): Promise<PrivacyNotice> {
+  return PrivacyNoticeSchema.parse(await request("/privacy", { signal }));
+}
+export async function renameDocument(docId: string, title: string): Promise<void> {
+  await request(`/documents/${enc(docId)}`, { method: "PATCH", body: JSON.stringify({ title }) });
+}

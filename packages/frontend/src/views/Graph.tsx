@@ -46,7 +46,7 @@ function Body({ data }: { data: GraphResponse }) {
 
   return (
     <>
-      <small>{shown.length} papers, {edges.length} connections. Bigger circles have more highlights.</small>
+      <small>{shown.length} {shown.length === 1 ? "paper" : "papers"}, {edges.length} {edges.length === 1 ? "connection" : "connections"}. Bigger circles have more highlights.</small>
       <GraphFilters layout={layout} onLayout={(l) => { setLayout(l); setPath([]); }} find={find} onFind={setFind}
         status={status} onStatus={(s) => { setStatus(s); setPath([]); }} types={types} onTypes={(t) => { setTypes(t); setPath([]); }} />
       <div className="gwrap">
